@@ -2,6 +2,10 @@
 
 # Changelog (English)
 
+## Next version (not released yet)
+
+- **More browsers recognised (29/11)**: CYRAVA now also treats about thirty other browsers as browsers (reads only the web page, one cookie window per site): Firefox Klar, Fennec F-Droid, IronFox, Mull, Iceraven, Tor Browser, the Beta/Nightly/Dev versions of Brave, Edge and Opera, Opera GX, Vivaldi Snapshot, Cromite, Bromite, Vanadium, Ecosia, Qwant, Yandex, Whale, Aloha, Cốc Cốc, Adblock Browser, Privacy Browser, Via, UC Browser, and the Xiaomi, Huawei and Oppo/Realme/OnePlus browsers. Checked by automated tests only; not yet tried on a phone.
+
 ## 1.1.0 beta 4
 
 *Tag `v1.1.0-beta.4`, 27/11/2026.*
@@ -53,6 +57,10 @@ All releases are published in the repository's **Releases** tab, with the APK.
 # Journal des versions
 
 Toutes les versions sont publiées dans l'onglet **Releases** du dépôt, avec l'APK.
+
+## Prochaine version (pas encore publiée)
+
+- **Plus de navigateurs reconnus (29/11)** : une trentaine d'autres navigateurs sont désormais traités comme des navigateurs (lecture de la page web seulement, une fenêtre de cookies par site) : Firefox Klar, Fennec F-Droid, IronFox, Mull, Iceraven, Tor Browser, les versions Beta/Nightly/Dev de Brave, Edge et Opera, Opera GX, Vivaldi Snapshot, Cromite, Bromite, Vanadium, Ecosia, Qwant, Yandex, Whale, Aloha, Cốc Cốc, Adblock Browser, Privacy Browser, Via, UC Browser, et les navigateurs Xiaomi, Huawei et Oppo/Realme/OnePlus. Vérifié seulement par les tests automatiques ; pas encore essayé sur un téléphone.
 
 ## 1.1.0 bêta 4 (27/11/2026)
 

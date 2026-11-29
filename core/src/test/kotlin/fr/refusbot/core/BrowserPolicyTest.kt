@@ -28,6 +28,28 @@ class BrowserPolicyTest {
         assertFalse(BrowserPolicy.knownInBrowser("com.example.game", Confidence.CERTAIN))
     }
 
+    /** Ajouts du 29/11/2026 : autres navigateurs reconnus, aucun n'est marqué « non pris en charge ». */
+    @Test fun browsers_added_on_29_november_are_recognised() {
+        val added = listOf(
+            "org.mozilla.klar", "org.mozilla.fennec_fdroid", "org.ironfoxoss.ironfox", "us.spotco.fennec_dos",
+            "io.github.forkmaintainers.iceraven", "org.torproject.torbrowser", "org.torproject.torbrowser_alpha",
+            "com.brave.browser_beta", "com.brave.browser_nightly", "com.microsoft.emmx.beta",
+            "com.microsoft.emmx.dev", "com.microsoft.emmx.canary", "com.opera.gx", "com.opera.browser.beta",
+            "com.opera.mini.native.beta", "com.opera.touch", "com.vivaldi.browser.snapshot", "org.cromite.cromite",
+            "org.bromite.bromite", "app.vanadium.browser", "com.ecosia.android", "com.qwant.liberty",
+            "com.yandex.browser", "com.naver.whale", "com.aloha.browser", "com.coccoc.trinhduyet",
+            "org.adblockplus.browser", "com.stoutner.privacybrowser.standard", "mark.via.gp",
+            "com.mi.globalbrowser", "com.huawei.browser", "com.heytap.browser",
+        )
+        for (pkg in added) {
+            assertTrue(pkg, BrowserPolicy.isBrowser(pkg))
+            assertFalse(pkg, BrowserPolicy.isUnsupported(pkg))
+        }
+        // Identifiant réel avec majuscules (UC Browser) : reconnu malgré la casse.
+        assertTrue(BrowserPolicy.isBrowser("com.UCMobile.intl"))
+        assertTrue(BrowserPolicy.isBrowser("com.duckduckgo.mobile.android"))
+    }
+
     @Test fun samsung_internet_is_marked_unsupported() {
         assertTrue(BrowserPolicy.isUnsupported("com.sec.android.app.sbrowser"))
         assertTrue(BrowserPolicy.isUnsupported("com.sec.android.app.sbrowser.beta"))
