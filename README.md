@@ -2,7 +2,9 @@
 
 # CYRAVA
 
-[![Download the latest version](https://img.shields.io/github/v/release/nobackface571-svg/CYRAVA?include_prereleases&label=Download%20the%20latest%20version&style=for-the-badge&color=1f6feb)](https://github.com/nobackface571-svg/CYRAVA/releases)
+[![Download the latest version](https://img.shields.io/github/v/release/nobackface571-svg/Cyrava?include_prereleases&label=Download%20the%20latest%20version&style=for-the-badge&color=1f6feb)](https://github.com/nobackface571-svg/Cyrava/releases)
+
+> **Official repository**: the only official CYRAVA repository is [github.com/nobackface571-svg/Cyrava](https://github.com/nobackface571-svg/Cyrava), by its only author, **Nobackface**. Only download the APK from this repository's **Releases** tab. Any other copy calling itself "official" (for example another GitHub account offering "official Cyrava releases") does not come from the author.
 
 **CYRAVA automatically rejects cookie / tracker consent pop-ups (GDPR, IAB TCF)** in the Android apps, games and browsers you choose: it taps "Reject all", or opens the options, **turns off every switch (consent AND legitimate interest)** and confirms. **It never taps "Accept".**
 
@@ -39,6 +41,9 @@ What changed, and why (details in [CHANGELOG.md](CHANGELOG.md)):
 
 - **Exact failure reason**: when CYRAVA tapped "Reject all" (or "Reject cookies") and the pop-up stayed on screen, the history wrongly said "no rejection option (only "accept all")". It now says "reject button "reject all" tapped, but the window did not close". The diagnostics confirm that no accept button was ever targeted.
 
+- **Phone tries of 27 and 28/11** recorded in [docs/essais-reels.md](docs/essais-reels.md) (Chrome, Brave, Galaxy Defense), without the sites visited.
+- **Repository audit (30/11)**: the only official repository is now stated at the top of this page (another GitHub account presents itself as "official Cyrava releases"); the GitHub workflows no longer used are explained in [SECURITY.md](SECURITY.md); this section now only keeps the latest changes.
+
 **27/11 (version 1.1.0 beta 4)** — checked by the engine tests, then used on the phone on 27 and 28/11:
 
 - **Pages that talk about cookies are no longer taken for cookie pop-ups**: in a browser, CYRAVA only starts on a whole page if it sees a real reject or accept button, or a known platform's identifier (before, it tapped menu links on pages *about* cookies).
@@ -47,40 +52,7 @@ What changed, and why (details in [CHANGELOG.md](CHANGELOG.md)):
 - **What to do after a failure**: a short 💡 tip under each failed or partial result (no reject option, paywall, finish by hand, share a diagnostic…).
 - **Battery**: Settings › Battery shows how long CYRAVA has worked since the service started.
 
-**From the evening of 23/11 to 26/11** — checked by the engine tests, then used on the phone on 27/11 (beta 3):
-
-- **Independent consent verification**: before calling a rejection "verified", CYRAVA re-evaluates all the evidence itself. A switch in an unknown state is never counted as turned off; an incomplete capture or exploration can no longer give "verified". The diagnostic now names each control that was not verified.
-- **Fallback to direct rejection**: when opening the settings makes the pop-up disappear in an unknown app, the site's "Reject all" can be used again; "preferences first" also applies outside browsers.
-- **Privacy**: captured diagnostic exports have been removed from the repository, along with the tests that depended on them.
-- **Language switch without a black screen** or app restart.
-
-**Late afternoon of 22/11, after a third try on the phone (4:42 – 4:50 pm)** — then used on the phone (tries of 23/11 and 27/11):
-
-- **Didomi in Opera**: the bottom of the pop-up ("Reject all", "Save") was hidden under Opera's bottom bar, and "Save" stayed greyed out until each purpose had a choice: nothing moved for 12 s. These two buttons are now triggered directly (as a screen reader would, never by a blind tap), with the same checks as a visible button. If "Save" stays greyed out, the site's "Reject all" finishes the job (result "unverifiable").
-- **"The window closed without confirmation"** (Didomi in Firefox, Sourcepoint in Opera): after scrolling, the pop-up title went off screen and CYRAVA thought the pop-up was closed; and a settings page slow to appear was taken for a closure after 0.75 s. CYRAVA now recognises the pop-up by its platform's identifier and waits about 2 s.
-- **Galaxy Defense** (5:20 pm): the vendor list refuses to scroll, but all its rows can be read at once. CYRAVA now turns off the 81 "legitimate interest" switches left on, checks, then confirms, instead of stopping on "scrolling impossible".
-- **Consentmanager in Firefox** (settings split into sub-pages, nothing readable): with "Full rejection", CYRAVA goes back to the first screen and taps its "Reject all" instead of failing; on the next sites using this platform, it taps "Reject all" directly (until the phone restarts). The sub-pages themselves are not yet explored one by one.
-
-**Evening of 22/11, after a second try on the phone (3:05 – 3:16 pm), then an independent audit**:
-
-- **Never saves without having seen everything**, whatever the setting: if part of the list or a category was not seen, CYRAVA uses the site's "Reject all", or taps nothing. Before, with the "Don't confirm when in doubt" setting turned off, it could save choices it had never seen (possibly accepted).
-
-- **OneTrust "with tabs"** (Opera, Chrome): settings are grouped by category and each switch only appears when its category is tapped. CYRAVA saw no settings ("no accessible preference control recognised"). It now opens each category, turns it off, then confirms the selection; if a category could not be opened, confirmation is left to you.
-- **Didomi with "Reject / Accept" buttons**: in Firefox, the "Reject" choices were not recognised ("a checked radio choice is not a recognised rejection"). In Chrome, when everything was already on "Reject", the "Save" button stayed below the screen ("scrolling impossible"): it is now brought on screen, then tapped.
-- **AppConsent**: confirmation button found more reliably (more phrases recognised, button below the screen brought on screen). No diagnostic of this pop-up was available: to be confirmed by a new try.
-- **Faster screen reading**: during a long list, CYRAVA only re-reads the cookie pop-up, not the whole page behind it (up to 1,900 elements re-read at each step in Opera). As a precaution, it re-reads the whole screen after every tap that is not a switch-off or a scroll, at least once every 5 reads, and always before closing the pop-up (confirmation or rejection). New measured duration: "lectureFenetre".
-
-**Earlier on 22/11**:
-
-- **Very long lists are scrolled to the bottom** (continuous scrolling, screen after screen): before, CYRAVA stopped after 50 scrolls, around the 400th row, and the rejection stayed partial. It now stops when nothing new appears, and the result is never "verified" if it has not seen everything.
-- **Lists of more than 200 items in Chrome**: every scroll was reported as "blocked", so never any confirmation. Fixed.
-- **Faster**: the phone tries showed that reading and analysing the screen took most of the time (up to 78 s for 367 boxes). The analysis is **6 times faster** (same result, checked on the 12 diagnostics from the tries), the wait before starting is capped at 1.5 s (up to 6 s before), and the measurement of each scroll is lighter.
-- **"Save" buttons found more reliably**: "Enregistrer la configuration des cookies" (Commanders Act) and buttons placed below the list of choices (Didomi in Opera) were not seen: "confirmation button not found".
-- **Duration of each step measured** (screen reading, analysis, switching off, scrolling, waits) in the history export and diagnostics, to find out where the time goes.
-- **Version number** shown correctly in the app, and **CodeMagic** now only builds when started by hand.
-
----
-
+Older changes (22/11 to 26/11 and before) are described in the [changelog](CHANGELOG.md).
 
 ## Independent consent verification (Consent Verification Engine)
 
@@ -302,7 +274,7 @@ Simulated pop-up scenarios to check the decision engine on the phone, without to
 1. Check the version number in [`gradle.properties`](gradle.properties) (`cyrava.version`, for example `1.1.0-beta.3`): it is the only place to change, and it must be new.
 2. On CodeMagic, run **"CYRAVA - tests et APK de vérification"** on `main`: everything must be green.
 3. Then run **"CYRAVA - APK signé avec ma clé (manuel)"** on `main`, and download the APK from **Artifacts**.
-4. On GitHub, create the Release: <https://github.com/nobackface571-svg/CYRAVA/releases/new>. Tag `v` + the number (for example `v1.1.0-beta.3`), target `main`, title "CYRAVA 1.1.0 bêta 3", notes taken from the [changelog](CHANGELOG.md), APK attached, **"Set as a pre-release"** box ticked for a beta, then **Publish release**.
+4. On GitHub, create the Release: <https://github.com/nobackface571-svg/Cyrava/releases/new>. Tag `v` + the number (for example `v1.1.0-beta.3`), target `main`, title "CYRAVA 1.1.0 bêta 3", notes taken from the [changelog](CHANGELOG.md), APK attached, **"Set as a pre-release"** box ticked for a beta, then **Publish release**.
 5. In the changelog, move the "À venir (non publié)" (upcoming, unreleased) part under the heading of the new version.
 
 > ⚠️ Changing the key requires **uninstalling** CYRAVA **once** (Android refuses an update signed with another key). Keep the original keystore and a backup off the phone.

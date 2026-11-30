@@ -6,6 +6,8 @@
 
 - **Exact failure reason (30/11)**: phone tries of 28/11 (beta 4, Chrome and Brave): CYRAVA tapped the site's "Reject all" / "Reject cookies", the pop-up stayed on screen, and the history said "no rejection option (only "accept all")", which was wrong. The reason now says "reject button "…" tapped, but the window did not close", or "reject button "…" recognised, but it cannot be used safely" when a reject button was seen but not tapped. The diagnostics confirm that no accept button was ever targeted. Checked by the engine tests (`Essais28NovTest`, pop-ups rebuilt without the content of the pages visited).
 
+- **Repository audit (30/11)**: official-repository notice at the top of the README; unused GitHub workflows explained in SECURITY.md (kept, inactive, still checked by `verifier-workflows.sh`); repository links use the exact name `Cyrava`; the README's "Latest updates" section only keeps the latest changes (the rest is in this changelog); phone tries of 27 and 28/11 recorded in `docs/essais-reels.md`.
+
 ## 1.1.0 beta 4
 
 *Tag `v1.1.0-beta.4`, 27/11/2026.*
@@ -64,6 +66,12 @@ Toutes les versions sont publiées dans l'onglet **Releases** du dépôt, avec l
 - **Problème** (essais sur téléphone du 28/11, bêta 4, Chrome à 00 h 37 et Brave à 22 h 37) : CYRAVA a cliqué « Tout refuser » / « Rejeter les cookies », la fenêtre est restée affichée, et l'historique disait « aucune option de refus (seulement « tout accepter ») » : faux, le bouton déjà essayé n'était plus compté. Les diagnostics confirment qu'aucun bouton d'acceptation n'a été visé.
 - **Correction** : le motif dit maintenant « bouton de refus « … » cliqué, mais la fenêtre ne s'est pas fermée », ou « bouton de refus « … » reconnu, mais pas utilisable sans risque » s'il a été vu sans être cliqué. Traduit en anglais dans l'appli.
 - Vérifié par les tests du moteur (`Essais28NovTest`, bandeaux reconstitués sans le contenu des pages visitées). Essais des 27 et 28/11 consignés dans `docs/essais-reels.md`.
+
+### Audit du dépôt (30/11)
+- Avertissement « dépôt officiel » en haut du README (un autre compte GitHub se présente comme « téléchargements officiels de Cyrava »).
+- Workflows GitHub qui ne servent plus : expliqués dans SECURITY.fr.md (gardés, inactifs, toujours contrôlés par `verifier-workflows.sh`).
+- Liens du dépôt écrits avec son nom exact, `Cyrava` ; section « Dernières mises à jour » du README réduite aux dernières nouveautés (le reste est ici).
+- Essais sur téléphone des 27 et 28/11 consignés dans `docs/essais-reels.md`.
 
 ## 1.1.0 bêta 4 (27/11/2026)
 
