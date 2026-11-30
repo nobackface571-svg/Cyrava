@@ -32,6 +32,44 @@ object BrowserPolicy {
         "com.vivaldi.browser",
         "com.kiwibrowser.browser",
         "org.chromium.chrome",
+        // Ajouts du 29/11/2026 (demande du propriétaire) : versions Beta/Nightly des navigateurs
+        // déjà connus, dérivés de Firefox et de Chromium, navigateurs des constructeurs.
+        // Firefox et dérivés
+        "org.mozilla.klar",
+        "org.mozilla.fennec_fdroid",
+        "org.ironfoxoss.ironfox",
+        "us.spotco.fennec_dos",
+        "io.github.forkmaintainers.iceraven",
+        "org.torproject.torbrowser",
+        "org.torproject.torbrowser_alpha",
+        // Chromium et dérivés
+        "com.brave.browser_beta",
+        "com.brave.browser_nightly",
+        "com.microsoft.emmx.beta",
+        "com.microsoft.emmx.dev",
+        "com.microsoft.emmx.canary",
+        "com.opera.gx",
+        "com.opera.browser.beta",
+        "com.opera.mini.native.beta",
+        "com.opera.touch",
+        "com.vivaldi.browser.snapshot",
+        "org.cromite.cromite",
+        "org.bromite.bromite",
+        "app.vanadium.browser",
+        "com.ecosia.android",
+        "com.qwant.liberty",
+        "com.yandex.browser",
+        "com.naver.whale",
+        "com.aloha.browser",
+        "com.coccoc.trinhduyet",
+        "org.adblockplus.browser",
+        "com.stoutner.privacybrowser.standard",
+        "mark.via.gp",
+        "com.ucmobile.intl", // UC Browser (« com.UCMobile.intl ») : écrit en minuscules, comme isBrowser()
+        // Navigateurs des constructeurs (Xiaomi, Huawei, Oppo/Realme/OnePlus)
+        "com.mi.globalbrowser",
+        "com.huawei.browser",
+        "com.heytap.browser",
     )
 
     fun isBrowser(packageName: String): Boolean = packageName.trim().lowercase() in BROWSERS
