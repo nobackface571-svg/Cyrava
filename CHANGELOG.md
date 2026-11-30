@@ -2,7 +2,11 @@
 
 # Changelog (English)
 
-## Next version (not released yet)
+## Next version (in progress)
+
+- **Exact failure reason (30/11)**: phone tries of 28/11 (beta 4, Chrome and Brave): CYRAVA tapped the site's "Reject all" / "Reject cookies", the pop-up stayed on screen, and the history said "no rejection option (only "accept all")", which was wrong. The reason now says "reject button "…" tapped, but the window did not close", or "reject button "…" recognised, but it cannot be used safely" when a reject button was seen but not tapped. The diagnostics confirm that no accept button was ever targeted. Checked by the engine tests (`Essais28NovTest`, pop-ups rebuilt without the content of the pages visited).
+
+- **Repository audit (30/11)**: official-repository notice at the top of the README; unused GitHub workflows explained in SECURITY.md (kept, inactive, still checked by `verifier-workflows.sh`); repository links use the exact name `Cyrava`; the README's "Latest updates" section only keeps the latest changes (the rest is in this changelog); phone tries of 27 and 28/11 recorded in `docs/essais-reels.md`.
 
 - **More browsers recognised (29/11)**: CYRAVA now also treats about thirty other browsers as browsers (reads only the web page, one cookie window per site): Firefox Klar, Fennec F-Droid, IronFox, Mull, Iceraven, Tor Browser, the Beta/Nightly/Dev versions of Brave, Edge and Opera, Opera GX, Vivaldi Snapshot, Cromite, Bromite, Vanadium, Ecosia, Qwant, Yandex, Whale, Aloha, Cốc Cốc, Adblock Browser, Privacy Browser, Via, UC Browser, and the Xiaomi, Huawei and Oppo/Realme/OnePlus browsers. Checked by automated tests only; not yet tried on a phone.
 
@@ -14,7 +18,7 @@
 - **Simpler history cards (27/11)**: result, advice and "state verified" first; the technical counters (items recognised, gestures tried…) appear when you tap the card.
 - **What to do after a failure (27/11)**: a short tip under each failed or partial result (no reject option, paywall, finish by hand, share a diagnostic…).
 - **Battery (27/11)**: Settings › Battery shows how long CYRAVA worked since the service started (screen reads with no cookie window, cookie windows handled). Durations only, not a battery percentage; nothing is saved.
-- **Important fix — pages that talk about cookies (27/11)**: with no cookie pop-up on screen, CYRAVA mistook pages *about* cookies (the LinuxFr post, the XDA thread and the GitHub README presenting CYRAVA) for consent pop-ups, and tapped a menu link, scrolled and tapped "More options". In a browser, when the matched area covers almost the whole page, CYRAVA now only starts if it sees a real reject or accept button, or a known platform's identifier (a menu link, a form checkbox, a lone "Save" button or a sentence fragment is no longer enough). After a rejection, the article behind is no longer taken for the pop-up. Checked by automated tests, including the three pages rebuilt from the phone diagnostics (without publishing their content); not yet tried on a phone.
+- **Important fix — pages that talk about cookies (27/11)**: with no cookie pop-up on screen, CYRAVA mistook pages *about* cookies (the LinuxFr post, the XDA thread and the GitHub README presenting CYRAVA) for consent pop-ups, and tapped a menu link, scrolled and tapped "More options". In a browser, when the matched area covers almost the whole page, CYRAVA now only starts if it sees a real reject or accept button, or a known platform's identifier (a menu link, a form checkbox, a lone "Save" button or a sentence fragment is no longer enough). After a rejection, the article behind is no longer taken for the pop-up. Checked by automated tests, including the three pages rebuilt from the phone diagnostics (without publishing their content); beta 4 then used on the phone on 28/11.
 
 ## 1.1.0 beta 3
 
@@ -58,8 +62,20 @@ All releases are published in the repository's **Releases** tab, with the APK.
 
 Toutes les versions sont publiées dans l'onglet **Releases** du dépôt, avec l'APK.
 
-## Prochaine version (pas encore publiée)
+## Prochaine version (en cours)
 
+### Motif d'échec exact (30/11)
+- **Problème** (essais sur téléphone du 28/11, bêta 4, Chrome à 00 h 37 et Brave à 22 h 37) : CYRAVA a cliqué « Tout refuser » / « Rejeter les cookies », la fenêtre est restée affichée, et l'historique disait « aucune option de refus (seulement « tout accepter ») » : faux, le bouton déjà essayé n'était plus compté. Les diagnostics confirment qu'aucun bouton d'acceptation n'a été visé.
+- **Correction** : le motif dit maintenant « bouton de refus « … » cliqué, mais la fenêtre ne s'est pas fermée », ou « bouton de refus « … » reconnu, mais pas utilisable sans risque » s'il a été vu sans être cliqué. Traduit en anglais dans l'appli.
+- Vérifié par les tests du moteur (`Essais28NovTest`, bandeaux reconstitués sans le contenu des pages visitées). Essais des 27 et 28/11 consignés dans `docs/essais-reels.md`.
+
+### Audit du dépôt (30/11)
+- Avertissement « dépôt officiel » en haut du README (un autre compte GitHub se présente comme « téléchargements officiels de Cyrava »).
+- Workflows GitHub qui ne servent plus : expliqués dans SECURITY.fr.md (gardés, inactifs, toujours contrôlés par `verifier-workflows.sh`).
+- Liens du dépôt écrits avec son nom exact, `Cyrava` ; section « Dernières mises à jour » du README réduite aux dernières nouveautés (le reste est ici).
+- Essais sur téléphone des 27 et 28/11 consignés dans `docs/essais-reels.md`.
+
+### Navigateurs supplémentaires (29/11)
 - **Plus de navigateurs reconnus (29/11)** : une trentaine d'autres navigateurs sont désormais traités comme des navigateurs (lecture de la page web seulement, une fenêtre de cookies par site) : Firefox Klar, Fennec F-Droid, IronFox, Mull, Iceraven, Tor Browser, les versions Beta/Nightly/Dev de Brave, Edge et Opera, Opera GX, Vivaldi Snapshot, Cromite, Bromite, Vanadium, Ecosia, Qwant, Yandex, Whale, Aloha, Cốc Cốc, Adblock Browser, Privacy Browser, Via, UC Browser, et les navigateurs Xiaomi, Huawei et Oppo/Realme/OnePlus. Vérifié seulement par les tests automatiques ; pas encore essayé sur un téléphone.
 
 ## 1.1.0 bêta 4 (27/11/2026)
@@ -69,13 +85,13 @@ Toutes les versions sont publiées dans l'onglet **Releases** du dépôt, avec l
 - **Cartes d'historique simplifiées** : résultat, conseil et « état vérifié » d'abord ; les compteurs techniques (éléments reconnus, gestes tentés…) apparaissent en touchant la carte.
 - **Que faire après un échec** : un court conseil sous chaque résultat raté ou partiel (pas de refus proposé, mur payant, terminer à la main, partager un diagnostic…).
 - **Batterie** : Réglages › Batterie indique le temps de travail de CYRAVA depuis le démarrage du service (lectures d'écran sans fenêtre de cookies, fenêtres traitées). Ce sont des durées, pas un pourcentage de batterie ; rien n'est enregistré.
-- Vérifié par les tests automatiques du moteur ; compilation de l'appli à faire sur CodeMagic ; pas encore essayé sur téléphone.
+- Vérifié par les tests automatiques du moteur, puis utilisé sur le téléphone le 28/11 (bêta 4).
 
 ### Correction importante : les pages qui parlent de cookies (27/11)
 - **Problème** (essais du 27/11 dans Chrome, profil Strict) : aucune fenêtre de cookies n'était affichée, mais CYRAVA a pris des **pages qui parlent de cookies** pour des fenêtres de consentement : le journal LinuxFr et le fil XDA présentant CYRAVA, et le README GitHub. Sur LinuxFr, il a cliqué sur le lien « Modifier mes préférences » du menu et repéré la case « licence CC BY-SA » du formulaire comme un interrupteur à décocher ; sur XDA, il a fait défiler la page et cliqué « More options » pendant 14 s. Le même problème pouvait se produire sur toute page qui parle de cookies (politique de confidentialité, article sur le RGPD…).
 - **Correction** : dans un navigateur, une vraie fenêtre de cookies est un bloc à part. Quand la zone retenue couvre presque toute la page, c'est la page elle-même : CYRAVA n'y démarre plus que s'il voit un vrai bouton de refus ou d'acceptation, ou l'identifiant d'une plateforme connue. Un lien de menu, une case de formulaire, un bouton « Enregistrer » seul, un bouton d'éditeur ou un bout de phrase (« … and accept. ») ne suffisent plus.
 - **Et pendant une session** : après un refus, l'article qui réapparaît derrière n'est plus pris pour la fenêtre (CYRAVA continuait à cliquer dessus) ; et sur une plateforme inconnue, des « interrupteurs » trouvés dans la page entière ne prolongent plus la session.
-- Vérifié par des tests automatiques, dont les trois pages reconstituées d'après les diagnostics du téléphone (sans en publier le contenu) : aucune action. Pas encore essayé sur téléphone.
+- Vérifié par des tests automatiques, dont les trois pages reconstituées d'après les diagnostics du téléphone (sans en publier le contenu) : aucune action. Bêta 4 utilisée ensuite sur le téléphone le 28/11.
 
 ## 1.1.0 bêta 3 (27/11/2026)
 
