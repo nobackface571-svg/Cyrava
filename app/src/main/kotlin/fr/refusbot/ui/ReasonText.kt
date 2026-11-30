@@ -80,6 +80,8 @@ private fun reasonRes(id: String): Int? = when (id) {
     "confirm_not_found_scrolled" -> R.string.reason_confirm_not_found_scrolled
     "confirm_not_found" -> R.string.reason_confirm_not_found
     "paywall" -> R.string.reason_paywall
+    "refusal_no_close" -> R.string.reason_refusal_no_close
+    "refusal_unusable" -> R.string.reason_refusal_unusable
     "accept_only" -> R.string.reason_accept_only
     "no_refuse" -> R.string.reason_no_refuse
     "guard_sensitive" -> R.string.reason_guard_sensitive

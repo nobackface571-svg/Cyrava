@@ -551,6 +551,8 @@
     <string name="reason_confirm_not_found_scrolled">save button not found, even after scrolling to the bottom of the window</string>
     <string name="reason_confirm_not_found">save button not found</string>
     <string name="reason_paywall">paywall: no free rejection on this site (accept or subscribe)</string>
+    <string name="reason_refusal_no_close">reject button “%1$s” tapped, but the window did not close</string>
+    <string name="reason_refusal_unusable">reject button “%1$s” recognised, but it cannot be used safely</string>
     <string name="reason_accept_only">no rejection option (only “%1$s”)</string>
     <string name="reason_no_refuse">no rejection button recognised</string>
     <string name="reason_guard_sensitive">safeguard: target marked as sensitive blocked</string>

@@ -90,6 +90,8 @@ class ReasonCatalogTest {
             "bouton de validation introuvable, même après défilement jusqu'en bas de la fenêtre",
             "bouton de validation introuvable",
             "aucun bouton de refus reconnu",
+            "bouton de refus « tout refuser » cliqué, mais la fenêtre ne s'est pas fermée",
+            "bouton de refus « rejeter les cookies » reconnu, mais pas utilisable sans risque",
             "5 interrupteur(s) restés activés",
             "choix radio non vérifiés : 1 « Bloquer » non sélectionné(s), 0 « Autoriser » sélectionné(s), 2 état(s) inconnu(s)",
             "3 interrupteur(s) non modifiables sans risque",

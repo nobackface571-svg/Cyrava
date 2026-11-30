@@ -64,6 +64,8 @@ object ReasonCatalog {
         Rule("confirm_not_found_scrolled", "bouton de validation introuvable, même après défilement jusqu'en bas de la fenêtre"),
         Rule("confirm_not_found", "bouton de validation introuvable"),
         Rule("paywall", Regex.escape(ConsentOrPay.REASON)),
+        Rule("refusal_no_close", "bouton de refus « $Q » cliqué, mais la fenêtre ne s'est pas fermée"),
+        Rule("refusal_unusable", "bouton de refus « $Q » reconnu, mais pas utilisable sans risque"),
         Rule("accept_only", "aucune option de refus \\(seulement « $Q »\\)"),
         Rule("no_refuse", "aucun bouton de refus reconnu"),
         // Garde-fou (SafetyGuard)
