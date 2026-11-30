@@ -29,13 +29,17 @@ A single exception, deliberate and fixed in the code: "Allow selection" ("Autori
 
 If you ever see CYRAVA tap an accept button, it is a serious bug: please report it in the **Issues** tab with the diagnostic file (section 8).
 
-> **What has been tested, honestly.** On every build started on CodeMagic, the decision-engine tests, code analysis (lint) and the build are run, and the absence of the Internet permission is checked. The full test on a **simulated phone** (Android emulator, `.github/workflows/e2e.yml`) is no longer run: GitHub Actions is no longer used. **CYRAVA has also been tried on a real phone** (Samsung Galaxy S23 FE, Android 16), in the Strict profile, in Chrome, Firefox, Opera and a game, on 22/11/2026: 20 pop-ups around 2 pm, 17 around 3 pm, then 14 around 4:45 pm. Results and durations are copied into [docs/essais-reels.md](docs/essais-reels.md) (in French), successes and failures alike. See the [limitations](#12-precautions-and-known-limitations).
+> **What has been tested, honestly.** On every build started on CodeMagic, the decision-engine tests, code analysis (lint) and the build are run, and the absence of the Internet permission is checked. The full test on a **simulated phone** (Android emulator, `.github/workflows/e2e.yml`) is no longer run: GitHub Actions is no longer used. **CYRAVA is also tried on a real phone** (Samsung Galaxy S23 FE, Android 16): the author installs every new version on his phone, uses it every day, then fixes what he finds. Recorded tries: 22/11/2026 (Chrome, Firefox, Opera and a game: 20 pop-ups around 2 pm, 17 around 3 pm, then 14 around 4:45 pm), then 27 and 28/11/2026 with betas 3 and 4 (Chrome, Brave and a game). Results and durations are copied into [docs/essais-reels.md](docs/essais-reels.md) (in French), successes and failures alike. See the [limitations](#12-precautions-and-known-limitations).
 
-## Latest updates (27/11/2026)
+## Latest updates (30/11/2026)
 
 What changed, and why (details in [CHANGELOG.md](CHANGELOG.md)):
 
-**27/11 (version 1.1.0 beta 4)** — checked by the engine tests, not yet tried on the phone:
+**30/11 — after the phone tries of 27 and 28/11** — checked by the engine tests:
+
+- **Exact failure reason**: when CYRAVA tapped "Reject all" (or "Reject cookies") and the pop-up stayed on screen, the history wrongly said "no rejection option (only "accept all")". It now says "reject button "reject all" tapped, but the window did not close". The diagnostics confirm that no accept button was ever targeted.
+
+**27/11 (version 1.1.0 beta 4)** — checked by the engine tests, then used on the phone on 27 and 28/11:
 
 - **Pages that talk about cookies are no longer taken for cookie pop-ups**: in a browser, CYRAVA only starts on a whole page if it sees a real reject or accept button, or a known platform's identifier (before, it tapped menu links on pages *about* cookies).
 - **History in the app's language**: with the app in English, the engine's explanations (e.g. "only an accept/save button is offered") and "generic TCF" are now shown in English. The saved history and the JSON/CSV exports stay in French.
@@ -43,14 +47,14 @@ What changed, and why (details in [CHANGELOG.md](CHANGELOG.md)):
 - **What to do after a failure**: a short 💡 tip under each failed or partial result (no reject option, paywall, finish by hand, share a diagnostic…).
 - **Battery**: Settings › Battery shows how long CYRAVA has worked since the service started.
 
-**From the evening of 23/11 to 26/11** — checked by the engine tests, not yet tried on the phone:
+**From the evening of 23/11 to 26/11** — checked by the engine tests, then used on the phone on 27/11 (beta 3):
 
 - **Independent consent verification**: before calling a rejection "verified", CYRAVA re-evaluates all the evidence itself. A switch in an unknown state is never counted as turned off; an incomplete capture or exploration can no longer give "verified". The diagnostic now names each control that was not verified.
 - **Fallback to direct rejection**: when opening the settings makes the pop-up disappear in an unknown app, the site's "Reject all" can be used again; "preferences first" also applies outside browsers.
 - **Privacy**: captured diagnostic exports have been removed from the repository, along with the tests that depended on them.
 - **Language switch without a black screen** or app restart.
 
-**Late afternoon of 22/11, after a third try on the phone (4:42 – 4:50 pm)** — not yet tried on the phone:
+**Late afternoon of 22/11, after a third try on the phone (4:42 – 4:50 pm)** — then used on the phone (tries of 23/11 and 27/11):
 
 - **Didomi in Opera**: the bottom of the pop-up ("Reject all", "Save") was hidden under Opera's bottom bar, and "Save" stayed greyed out until each purpose had a choice: nothing moved for 12 s. These two buttons are now triggered directly (as a screen reader would, never by a blind tap), with the same checks as a visible button. If "Save" stays greyed out, the site's "Reject all" finishes the job (result "unverifiable").
 - **"The window closed without confirmation"** (Didomi in Firefox, Sourcepoint in Opera): after scrolling, the pop-up title went off screen and CYRAVA thought the pop-up was closed; and a settings page slow to appear was taken for a closure after 0.75 s. CYRAVA now recognises the pop-up by its platform's identifier and waits about 2 s.

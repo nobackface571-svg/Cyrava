@@ -1513,6 +1513,7 @@ class RefusalEngine(
         if (b.kind == ButtonKind.REFUSE || b.kind == ButtonKind.GLOBAL_REJECT) s.refusalControlsActed = true
         if (b.kind == ButtonKind.CONFIRM) s.confirmClicked = true
         if (closing) s.closedByRefusal = b.kind == ButtonKind.REFUSE || b.kind == ButtonKind.GLOBAL_REJECT
+        if (b.kind == ButtonKind.REFUSE || b.kind == ButtonKind.GLOBAL_REJECT) s.clickedRefusal = b.label
         // Un seul clic par élément (anti-boucle) : plus de second essai par appui au centre du libellé.
         // Une validation n'est jamais déclenchée par un appui aux coordonnées, même en secours.
         // Bouton écrasé sous la barre du navigateur : action d'accessibilité du nœud seulement.
@@ -1607,6 +1608,14 @@ class RefusalEngine(
         }
         // Mur « accepter ou payer » : aucun refus gratuit n'existe, on l'explique au lieu d'un échec vague.
         if (ConsentOrPay.detectNearAccept(a.buttons(ButtonKind.ACCEPT).map { it.labelNode })) return ConsentOrPay.REASON
+        // Essais du 28/11 (Chrome à 00 h 37, Brave à 22 h 37) : « Tout refuser » / « Rejeter les
+        // cookies » cliqué, la fenêtre toujours là, et le motif disait « aucune option de refus (seulement
+        // « tout accepter ») » : le bouton déjà essayé n'était plus compté. Le motif dit maintenant ce qui s'est passé.
+        s.clickedRefusal?.let { return "bouton de refus « $it » cliqué, mais la fenêtre ne s'est pas fermée" }
+        // Refus reconnu mais jamais cliqué (garde-fou, invisible, désactivé…) : ne jamais dire « aucune option de refus ».
+        (a.buttons(ButtonKind.REFUSE) + a.buttons(ButtonKind.GLOBAL_REJECT)).firstOrNull()?.let {
+            return "bouton de refus « ${it.label} » reconnu, mais pas utilisable sans risque"
+        }
         return if (a.buttons(ButtonKind.ACCEPT).isNotEmpty()) {
             "aucune option de refus (seulement « ${a.buttons(ButtonKind.ACCEPT).first().phrase} »)"
         } else {
@@ -1821,6 +1830,9 @@ class RefusalEngine(
         var goneChecks = 0
         var closingPending = false
         var budgetNote: String? = null
+
+        /** Libellé du dernier bouton de refus du site réellement cliqué (pour un motif d'échec exact). */
+        var clickedRefusal: String? = null
 
         /** Partie de la fenêtre volontairement laissée de côté (liste trop longue) : refus partiel. */
         var skippedNote: String? = null

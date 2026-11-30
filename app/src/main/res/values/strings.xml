@@ -556,6 +556,8 @@
     <string name="reason_confirm_not_found_scrolled">bouton de validation introuvable, même après défilement jusqu\'en bas de la fenêtre</string>
     <string name="reason_confirm_not_found">bouton de validation introuvable</string>
     <string name="reason_paywall">mur payant : pas de refus gratuit sur ce site (accepter ou s\'abonner)</string>
+    <string name="reason_refusal_no_close">bouton de refus « %1$s » cliqué, mais la fenêtre ne s\'est pas fermée</string>
+    <string name="reason_refusal_unusable">bouton de refus « %1$s » reconnu, mais pas utilisable sans risque</string>
     <string name="reason_accept_only">aucune option de refus (seulement « %1$s »)</string>
     <string name="reason_no_refuse">aucun bouton de refus reconnu</string>
     <string name="reason_guard_sensitive">garde-fou : cible marquée comme sensible bloquée</string>

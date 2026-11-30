@@ -29,13 +29,17 @@ Une seule exception, volontaire et fixée dans le code : « Autoriser la sélect
 
 Si vous voyez CYRAVA cliquer sur une acceptation, c'est un bug grave : signalez-le dans l'onglet **Issues** avec le fichier de diagnostic (section 8).
 
-> **Ce qui a été testé, honnêtement.** À chaque compilation lancée sur CodeMagic, il lance les tests du moteur de décision, l'analyse de code (lint) et la compilation, et vérifie l'absence de permission Internet. Le test complet sur un **téléphone simulé** (émulateur Android, `.github/workflows/e2e.yml`) n'est plus lancé : GitHub Actions n'est plus utilisé. **CYRAVA a aussi été essayé sur un vrai téléphone** (Samsung Galaxy S23 FE, Android 16), en profil Strict, dans Chrome, Firefox, Opera et un jeu, le 22/11/2026 : 20 fenêtres vers 14 h, 17 vers 15 h, puis 14 vers 16 h 45, résultats et durées recopiés dans [docs/essais-reels.md](docs/essais-reels.md), réussites comme échecs. Voir les [limites](#12-précautions-et-limites-connues).
+> **Ce qui a été testé, honnêtement.** À chaque compilation lancée sur CodeMagic, il lance les tests du moteur de décision, l'analyse de code (lint) et la compilation, et vérifie l'absence de permission Internet. Le test complet sur un **téléphone simulé** (émulateur Android, `.github/workflows/e2e.yml`) n'est plus lancé : GitHub Actions n'est plus utilisé. **CYRAVA est aussi essayé sur un vrai téléphone** (Samsung Galaxy S23 FE, Android 16) : l'auteur installe chaque nouvelle version sur son téléphone et l'utilise au quotidien, puis corrige ce qu'il constate. Essais consignés : le 22/11/2026 (Chrome, Firefox, Opera et un jeu : 20 fenêtres vers 14 h, 17 vers 15 h, puis 14 vers 16 h 45), puis les 27 et 28/11/2026 avec les bêtas 3 et 4 (Chrome, Brave et un jeu). Résultats et durées recopiés dans [docs/essais-reels.md](docs/essais-reels.md), réussites comme échecs. Voir les [limites](#12-précautions-et-limites-connues).
 
-## Dernières mises à jour (27/11/2026)
+## Dernières mises à jour (30/11/2026)
 
 Ce qui a changé, et pourquoi (détail dans [CHANGELOG.md](CHANGELOG.md)) :
 
-**27/11 (version 1.1.0 bêta 4)** — vérifiés par les tests du moteur, pas encore essayés sur le téléphone :
+**30/11 — après les essais sur téléphone des 27 et 28/11** — vérifié par les tests du moteur :
+
+- **Motif d'échec exact** : quand CYRAVA cliquait « Tout refuser » (ou « Rejeter les cookies ») et que la fenêtre restait affichée, l'historique disait à tort « aucune option de refus (seulement « tout accepter ») ». Il dit maintenant « bouton de refus « tout refuser » cliqué, mais la fenêtre ne s'est pas fermée ». Les diagnostics confirment qu'aucun bouton d'acceptation n'a été visé.
+
+**27/11 (version 1.1.0 bêta 4)** — vérifiés par les tests du moteur, puis utilisés sur le téléphone les 27 et 28/11 :
 
 - **Les pages qui parlent de cookies ne sont plus prises pour des fenêtres de cookies** : dans un navigateur, CYRAVA ne démarre sur une page entière que s'il voit un vrai bouton de refus ou d'acceptation, ou l'identifiant d'une plateforme connue (avant, il cliquait sur des liens de menu de pages qui *parlent* de cookies).
 - **Historique dans la langue de l'appli** : avec l'appli en anglais, les explications du moteur (« seul un bouton de validation est proposé… ») et « TCF générique » s'affichent désormais en anglais. L'historique enregistré et les exports JSON/CSV restent en français.
@@ -43,14 +47,14 @@ Ce qui a changé, et pourquoi (détail dans [CHANGELOG.md](CHANGELOG.md)) :
 - **Que faire après un échec** : un court conseil 💡 sous chaque résultat raté ou partiel (pas de refus proposé, mur payant, terminer à la main, partager un diagnostic…).
 - **Batterie** : Réglages › Batterie indique le temps de travail de CYRAVA depuis le démarrage du service.
 
-**Du 23/11 au soir au 26/11** — vérifiés par les tests du moteur, pas encore essayés sur le téléphone :
+**Du 23/11 au soir au 26/11** — vérifiés par les tests du moteur, puis utilisés sur le téléphone le 27/11 (bêta 3) :
 
 - **Vérification indépendante du consentement** : avant de dire un refus « vérifié », CYRAVA réévalue lui-même toutes les preuves. Un interrupteur d'état inconnu n'est jamais compté désactivé ; une capture ou une exploration incomplète ne peut plus donner « vérifié ». Le diagnostic nomme maintenant chaque contrôle non vérifié.
 - **Repli sur le refus direct** : quand l'ouverture des réglages fait perdre la fenêtre sur une appli inconnue, le « Tout refuser » du site redevient possible ; « préférences d'abord » s'applique aussi hors navigateur.
 - **Confidentialité** : les exports de diagnostic capturés ont été retirés du dépôt ; les tests qui en dépendaient aussi.
 - **Changement de langue sans écran noir** ni redémarrage de l'appli.
 
-**Fin d'après-midi du 22/11, après un troisième essai sur le téléphone (16 h 42 – 16 h 50)** — pas encore essayé sur le téléphone :
+**Fin d'après-midi du 22/11, après un troisième essai sur le téléphone (16 h 42 – 16 h 50)** — utilisés ensuite sur le téléphone (essais du 23/11 et du 27/11) :
 
 - **Didomi dans Opera** : le bas de la fenêtre (« Refuser tout », « Enregistrer ») était caché sous la barre du bas d'Opera, et « Enregistrer » restait grisé tant que chaque finalité n'avait pas de choix : plus rien ne bougeait pendant 12 s. Ces deux boutons sont maintenant actionnés directement (comme le ferait un lecteur d'écran, jamais par un appui à l'aveugle), avec les mêmes vérifications qu'un bouton visible. Si « Enregistrer » reste grisé, le « Tout refuser » du site termine (résultat « non vérifiable »).
 - **« La fenêtre s'est fermée sans validation »** (Didomi dans Firefox, Sourcepoint dans Opera) : après un défilement, le titre de la fenêtre sortait de l'écran et CYRAVA croyait la fenêtre fermée ; et une page de réglages lente à s'afficher était prise pour une fermeture au bout de 0,75 s. CYRAVA reconnaît maintenant la fenêtre à l'identifiant de sa plateforme et attend environ 2 s.
