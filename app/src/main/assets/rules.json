@@ -1,5 +1,5 @@
 {
-  "_comment": "Règles de RefusBot. Les textes sont comparés après normalisation (minuscules, sans accents, ponctuation ignorée). Pour enrichir : ajouter une formule dans la bonne liste, puis lancer les tests (./gradlew test).",
+  "_comment": "Règles de CYRAVA. Les textes sont comparés après normalisation (minuscules, sans accents, ponctuation ignorée). Pour enrichir : ajouter une formule dans la bonne liste, puis lancer les tests (./gradlew test).",
   "version": 2,
   "minHints": 2,
   "maxExtraWords": 2,

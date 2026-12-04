@@ -1,4 +1,4 @@
-# CYRAVA (RefusBot) — consignes pour les sessions Claude
+# CYRAVA — consignes pour les sessions Claude
 
 Règles du projet et répartition des rôles (Claude uniquement depuis le 20/11/2026) : voir
 `AGENTS.md` et `ARCHIVE.md` (les anciennes branches et versions sont des archives en lecture seule). Agents Claude du projet : `.claude/agents/relecteur-securite.md` et `verificateur.md`.

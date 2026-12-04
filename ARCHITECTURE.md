@@ -1,6 +1,6 @@
 # Architecture
 
-RefusBot est découpé en trois modules Gradle. La règle de base : **toute décision est prise dans du Kotlin pur, testable sans Android** ; la partie Android se contente de photographier l'écran, d'exécuter les décisions et d'afficher les résultats.
+CYRAVA est découpé en trois modules Gradle. La règle de base : **toute décision est prise dans du Kotlin pur, testable sans Android** ; la partie Android se contente de photographier l'écran, d'exécuter les décisions et d'afficher les résultats.
 
 ```
 core/   Kotlin pur (JVM) : règles, garde-fou, analyse d'écran, moteur de décision, validation des
@@ -16,7 +16,7 @@ demo/   Appli de démonstration (fausses fenêtres de cookies dans une WebView).
 Android (événement d'une appli cochée)
    │
    ▼
-RefusBotAccessibilityService        app/service
+CyravaAccessibilityService        app/service
    │  regroupe les événements (300 ms), une seule session à la fois
    ▼
 NodeSnapshotter.capture()           photographie l'arbre d'accessibilité → SnapshotNode (immuable)
@@ -61,7 +61,7 @@ Le moteur ne voit jamais les objets Android : il reçoit un instantané (`UiNode
 
 | Dossier | Contenu |
 |---|---|
-| `service/` | `RefusBotAccessibilityService` (cycle de vie, filtre des applis, sessions, arrêt d'urgence), `NodeSnapshotter` (arbre Android → `SnapshotNode`), `ActionExecutor` (opérations → actions d'accessibilité), `Notifier`. |
+| `service/` | `CyravaAccessibilityService` (cycle de vie, filtre des applis, sessions, arrêt d'urgence), `NodeSnapshotter` (arbre Android → `SnapshotNode`), `ActionExecutor` (opérations → actions d'accessibilité), `Notifier`. |
 | `data/` | `SettingsRepository` (DataStore), `LogRepository` (historique, exports), `RulesRepository` (règles livrées ou importées, retour arrière), `DiagnosticsRepository`, `AppsRepository`, `ShareHelper` (partage par FileProvider). |
 | `ui/` | Cinq onglets (`HomeScreen`, `AppsScreen`, `HistoryScreen`, `CompatibilityScreen`, `SettingsScreen`) et les sous-pages des réglages (`DiagnosticScreen`, `LabScreen`, `PrivacyScreen`). |
 | `tile/` | Tuiles de réglages rapides : pause / reprise, capture de diagnostic. |

@@ -24,8 +24,8 @@ tasks.test {
     // Les tests utilisent les vrais fichiers de règles et le catalogue CMP de l'appli.
     val rulesFile = rootProject.file("app/src/main/assets/rules.json")
     val cmpCatalogFile = rootProject.file("app/src/main/assets/cmp-catalog.json")
-    systemProperty("refusbot.rules", rulesFile.absolutePath)
-    systemProperty("refusbot.cmp.catalog", cmpCatalogFile.absolutePath)
+    systemProperty("cyrava.rules", rulesFile.absolutePath)
+    systemProperty("cyrava.cmp.catalog", cmpCatalogFile.absolutePath)
     inputs.file(rulesFile)
     inputs.file(cmpCatalogFile)
     testLogging {

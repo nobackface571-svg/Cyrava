@@ -111,7 +111,7 @@ jobs:
 
       - name: Tests unitaires, lint et APK signé
         env:
-          REFUSBOT_PUBLICATION: "true"
+          CYRAVA_PUBLICATION: "true"
           RELEASE_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           RELEASE_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           RELEASE_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
@@ -120,7 +120,7 @@ jobs:
       - name: Vérifier l'APK (permissions, signature)
         run: |
           mkdir -p dist
-          APK="dist/RefusBot-${VERSION_NAME}.apk"
+          APK="dist/CYRAVA-${VERSION_NAME}.apk"
           cp app/build/outputs/apk/release/app-release.apk "$APK"
           BT="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
           "$BT/aapt2" dump permissions "$APK" | tee "$RUNNER_TEMP/permissions.txt"
@@ -147,7 +147,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           {
-            echo "## RefusBot Ultra ${VERSION_NAME}"
+            echo "## CYRAVA Ultra ${VERSION_NAME}"
             echo ""
             echo "- Fichier : **$(basename "$APK_PATH")**"
             echo "- Empreinte SHA-256 : \`${APK_SHA256}\`"
@@ -157,7 +157,7 @@ jobs:
             echo "## Installer sur le téléphone"
             echo "1. Dans **Assets** ci-dessous, touchez **$(basename "$APK_PATH")** pour le télécharger."
             echo "2. Ouvrez le fichier, autorisez l'installation depuis cette source, puis touchez **Installer**."
-            echo "3. Ouvrez RefusBot Ultra et suivez l'onglet Accueil."
+            echo "3. Ouvrez CYRAVA Ultra et suivez l'onglet Accueil."
             echo ""
             echo "Si une version signée avec la clé de test est déjà installée (1.0.0 ou APK de test), désinstallez-la d'abord : Android refuse une mise à jour signée par une autre clé."
             echo ""
@@ -168,5 +168,5 @@ jobs:
             exit 1
           fi
           gh release create "$RELEASE_TAG" "$APK_PATH" --repo "$GITHUB_REPOSITORY" \
-            --target "$GITHUB_SHA" --title "RefusBot Ultra ${RELEASE_TAG}" --notes-file "$RUNNER_TEMP/notes.md"
+            --target "$GITHUB_SHA" --title "CYRAVA Ultra ${RELEASE_TAG}" --notes-file "$RUNNER_TEMP/notes.md"
           echo "Release : https://github.com/${GITHUB_REPOSITORY}/releases/tag/${RELEASE_TAG}" | tee -a "$GITHUB_STEP_SUMMARY"

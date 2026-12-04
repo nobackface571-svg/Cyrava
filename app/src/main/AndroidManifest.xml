@@ -16,7 +16,7 @@
 
     <application
         android:localeConfig="@xml/locales_config"
-        android:name=".RefusBotApp"
+        android:name=".CyravaApp"
         android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="false"
@@ -24,7 +24,7 @@
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher"
         android:supportsRtl="true"
-        android:theme="@style/Theme.RefusBot"
+        android:theme="@style/Theme.Cyrava"
         tools:targetApi="31">
 
         <activity
@@ -32,7 +32,7 @@
             android:configChanges="locale|layoutDirection"
             android:exported="true"
             android:launchMode="singleTop"
-            android:theme="@style/Theme.RefusBot">
+            android:theme="@style/Theme.Cyrava">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -44,7 +44,7 @@
         </activity>
 
         <service
-            android:name=".service.RefusBotAccessibilityService"
+            android:name=".service.CyravaAccessibilityService"
             android:exported="true"
             android:label="@string/accessibility_service_label"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">

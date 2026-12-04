@@ -1,6 +1,6 @@
 name: 🧪 Essais — émulateur Android
 
-# Test de bout en bout : installe RefusBot et une appli de démonstration sur un émulateur Android,
+# Test de bout en bout : installe CYRAVA et une appli de démonstration sur un émulateur Android,
 # active le service et lance le vrai formulaire du SDK Google UMP (si un message AdMob est publié).
 # Les autres scénarios WebView restent des fixtures CMP génériques. Lancement manuel (onglet Actions › Test sur émulateur › Run workflow), sur les tags
 # de version et sur les branches de travail.
@@ -58,7 +58,7 @@ jobs:
             /usr/local/lib/android/sdk/ndk /opt/hostedtoolcache/CodeQL /usr/local/share/powershell
           df -h /
 
-      - name: Compiler RefusBot et l'appli de démonstration
+      - name: Compiler CYRAVA et l'appli de démonstration
         env:
           UMP_DEMO_ADMOB_APP_ID: ${{ vars.UMP_DEMO_ADMOB_APP_ID }}
           UMP_DEMO_TEST_DEVICE_HASHED_ID: ${{ vars.UMP_DEMO_TEST_DEVICE_HASHED_ID }}

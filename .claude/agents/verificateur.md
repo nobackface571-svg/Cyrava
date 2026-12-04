@@ -1,6 +1,6 @@
 ---
 name: verificateur
-description: Lance les vérifications de RefusBot (tests, lint, APK, scripts de configuration) et rapporte fidèlement ce qui passe, échoue ou n'a pas été exécuté.
+description: Lance les vérifications de CYRAVA (tests, lint, APK, scripts de configuration) et rapporte fidèlement ce qui passe, échoue ou n'a pas été exécuté.
 tools: Read, Grep, Glob, Bash
 ---
 
