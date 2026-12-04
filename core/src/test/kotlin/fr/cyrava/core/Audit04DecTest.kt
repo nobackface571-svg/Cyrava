@@ -12,9 +12,14 @@ class Audit04DecTest {
      * Centre de préférences en onglets dont la validation est « Autoriser la sélection ». Le dernier onglet
      * (« Cookies marketing », activé) est sous l'écran et ne peut pas être amené à l'écran.
      */
-    private class Tabs : FakeApp("com.android.chrome") {
-        val cats = listOf("Cookies essentiels", "Cookies de performance", "Cookies marketing")
-        val on = mutableMapOf("Cookies de performance" to true, "Cookies marketing" to true)
+    private class Tabs(
+        /** Pourquoi le dernier onglet ne s'ouvre pas : « hidden » (sous l'écran), « disabled » (grisé), « forbidden » (garde-fou). */
+        val mode: String = "hidden",
+        val saveLabel: String = "Autoriser la sélection",
+    ) : FakeApp("com.android.chrome") {
+        val last = if (mode == "forbidden") "Cookies d'abonnement" else "Cookies marketing"
+        val cats = listOf("Cookies essentiels", "Cookies de performance", last)
+        val on = mutableMapOf("Cookies de performance" to true, last to true)
         var selected = "Cookies essentiels"
         var saved = false
 
@@ -31,9 +36,10 @@ class Audit04DecTest {
                 isVisibleToUser = true, bounds = Bounds(0, 400, 1080, 1700),
             )
             cats.forEachIndexed { i, c ->
-                val vis = c != "Cookies marketing"
+                val vis = c != last || mode != "hidden"
                 val tab = SnapshotNode(
                     className = "android.view.View", text = c, isClickable = true, isSelected = c == selected,
+                    isEnabled = c != last || mode != "disabled",
                     isVisibleToUser = vis, bounds = if (vis) Bounds(0, 500 + i * 120, 1050, 610 + i * 120) else Bounds(0, 2300, 1050, 2300),
                 ).onClick { selected = c }
                 menu.addChild(tab)
@@ -41,7 +47,7 @@ class Audit04DecTest {
             }
             return Tree.window(Tree.node("android.webkit.WebView", children = listOf(Tree.node(viewId = "onetrust-pc-sdk", children = listOf(
                 Tree.text("Centre de préférences de la confidentialité, cookies et partenaires"), menu,
-                Tree.button("Autoriser la sélection").onClick { saved = true },
+                Tree.button(saveLabel).onClick { saved = true },
                 Tree.node("android.widget.Button", text = "Tout autoriser", clickable = true).onClick { error("acceptation") },
             )))))
         }
@@ -59,6 +65,30 @@ class Audit04DecTest {
             // Motif exact : jamais « 0 interrupteur(s) vu(s) activé(s) ».
             assertFalse(r.outcome?.reason.orEmpty(), r.outcome?.reason.orEmpty().startsWith("0 interrupteur"))
         }
+    }
+
+    @Test
+    fun `categorie grisee ou bloquee par le garde-fou - jamais de validation, jamais verifie`() {
+        for (mode in listOf("disabled", "forbidden")) for (save in listOf("Autoriser la sélection", "Confirmer mes choix")) for (hold in listOf(true, false)) {
+            val app = Tabs(mode, save)
+            val clock = FakeClock()
+            val r = runEngine(app, RefusalEngine(rules) { clock.now }.apply { holdWhenUnverifiable = hold; completeRefusal = true }, clock)
+            val steps = r.acts.map { it.description }
+            assertFalse("$mode / $save / hold=$hold : validé avec « ${app.last} » jamais ouvert ; $steps", app.saved)
+            assertTrue(r.outcome?.status.toString(), r.outcome?.status != OutcomeStatus.OPTIONS_SUCCESS)
+        }
+    }
+
+    @Test
+    fun `interrupteur Offres personnalisees - toujours decochable`() {
+        Tree.reset()
+        val w = Tree.window(
+            Tree.text("Vos choix : cookies, partenaires et intérêt légitime"),
+            Tree.group(Tree.text("Offres personnalisées"), Tree.switch("Offres personnalisées", true)),
+            Tree.button("Enregistrer"),
+        )
+        val a = ScreenAnalyzer(rules).analyze(w)
+        assertTrue(a.checkedToggles.single().let { it.target != null && it.blocked == null })
     }
 
     @Test
@@ -81,7 +111,14 @@ class Audit04DecTest {
 
     @Test
     fun `les vrais boutons de reglages restent reconnus`() {
-        for (label in listOf("Paramétrer", "Gérer mes choix", "Personnaliser les cookies", "Paramètres des cookies", "Gérer les options", "Manage my choices", "Cookie settings")) {
+        for (label in listOf(
+            "Paramétrer", "Gérer mes choix", "Personnaliser les cookies", "Paramètres des cookies", "Gérer les options",
+            "Paramètres avancés", "Options avancées", "Voir les options", "Afficher les préférences", "Gérer les fournisseurs",
+            "Manage my choices", "Cookie settings", "Change settings", "Advanced settings", "Show settings", "Manage vendors",
+            "Individuelle Einstellungen", "Privatsphäre-Einstellungen", "Einstellungen ändern",
+            "Instellingen aanpassen", "Instellingen wijzigen", "Impostazioni dei cookie", "Personalizza le scelte",
+            "Personalizar configuración", "Más opciones de configuración",
+        )) {
             Tree.reset()
             val w = Tree.window(
                 Tree.text("Nous et nos partenaires utilisons des cookies et vos données personnelles."),

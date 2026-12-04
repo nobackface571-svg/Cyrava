@@ -1080,7 +1080,7 @@ class RefusalEngine(
                     "liste des choix pas lue jusqu'en bas (temps ou défilements épuisés)"
                 !canExplore && s.inSettings(a) && pick(s, a, ButtonKind.VENDOR_TAB) { it.label !in s.visitedTabs } != null ->
                     "page des partenaires non ouverte faute de temps"
-                unvisitedCategories(s, a).isNotEmpty() || s.skippedCategories.isNotEmpty() ->
+                categoriesNotOpened(s, a) ->
                     "catégorie(s) de cookies non ouverte(s)"
                 else -> null
             }
@@ -1259,6 +1259,15 @@ class RefusalEngine(
         return false
     }
 
+    /**
+     * Une catégorie en onglets n'a JAMAIS été ouverte, quelle qu'en soit la raison : sautée, mais aussi
+     * bloquée par le garde-fou, grisée ou sans effet (relecture du 04/12). [unvisitedCategories] ne garde
+     * que les onglets utilisables, pour choisir le prochain clic ; ici, tout onglet non vu compte. Valider
+     * enregistrerait cette catégorie telle quelle, peut-être activée.
+     */
+    private fun categoriesNotOpened(s: Session, a: ScreenAnalysis): Boolean =
+        s.skippedCategories.isNotEmpty() || a.categoryTabs.any { it.label !in s.visitedCategories }
+
     /** Onglets de catégories utilisables (garde-fou et filtre de navigation passés) pas encore ouverts. */
     private fun unvisitedCategories(s: Session, a: ScreenAnalysis): List<ButtonCandidate> =
         a.categoryTabs.filter { t ->
@@ -1388,7 +1397,7 @@ class RefusalEngine(
         if (a.buttons(ButtonKind.VENDOR_TAB).any { it.target != null && it.label !in s.visitedTabs }) return false
         // Audit du 04/12 (n° 1) : centre de préférences en onglets. Une catégorie jamais ouverte (restante ou
         // sautée) peut rester activée : « Autoriser la sélection » l'enregistrerait comme acceptée.
-        if (unvisitedCategories(s, a).isNotEmpty() || s.skippedCategories.isNotEmpty()) return false
+        if (categoriesNotOpened(s, a)) return false
         // Un bouton radio sélectionné qui n'est pas un refus reconnu (« Oui », « Activé ») : doute.
         val refusalRadios = a.buttons(ButtonKind.RADIO_REFUSE).mapTo(HashSet()) { it.labelNode }
         if (panel.walk().any { it.className.contains("RadioButton", ignoreCase = true) && it.isChecked && it !in refusalRadios }) return false
