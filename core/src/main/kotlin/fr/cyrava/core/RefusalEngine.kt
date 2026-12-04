@@ -637,6 +637,8 @@ class RefusalEngine(
         s.invertedOff.addAll(a.invertedOffToggles)
         // Une opposition relue activée n'est plus « laissée désactivée ».
         s.invertedOff.removeAll(a.keptOnToggles)
+        // Une opposition relue désactivée n'est plus un refus constaté (relecture du 04/12).
+        s.keptOn.removeAll(a.invertedOffToggles)
         s.unknownToggleSignatures.addAll(a.unknownToggleSignatures)
         for ((sig, isChecked) in a.toggleStates) {
             val stateUnknown = sig in a.unknownToggleSignatures || isChecked == null

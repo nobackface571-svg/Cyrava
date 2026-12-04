@@ -348,16 +348,27 @@ class ScreenAnalyzer(private val rules: Rules, private val guard: SafetyGuard = 
      * description n'est jamais pris en compte : il dit souvent « vous pouvez vous opposer » d'une
      * finalité qui, elle, est un vrai consentement.
      */
-    private fun isInvertedToggle(ownLabel: String, toggle: UiNode, row: UiNode, canonTexts: Map<UiNode, List<String>>): Boolean {
+    private enum class Inverted { NONE, OWN_LABEL, NEIGHBOUR }
+
+    private fun invertedMeaning(ownLabel: String, toggle: UiNode, canonTexts: Map<UiNode, List<String>>): Inverted {
         fun inverted(label: String): Boolean {
             if (label.isEmpty() || TextNormalizer.wordCount(label) > INVERTED_MAX_WORDS) return false
+            // « Nicht notwendige Cookies », « Cookies non nécessaires » : de vrais consentements (relecture du 04/12).
+            if (NOT_INVERTED_STEMS.any { label.contains(it) }) return false
             return INVERTED_STARTS.any { label == it || label.startsWith("$it ") } ||
+                INVERTED_ENDS.any { label.endsWith(" $it") } ||
                 INVERTED_ANYWHERE.any { TextNormalizer.containsPhrase(label, it) }
         }
-        if (ownLabel.isNotEmpty()) return inverted(ownLabel)
-        val title = row.walk().filter { it !== toggle }.map { canonTexts[it].orEmpty().firstOrNull().orEmpty() }
+        if (ownLabel.isNotEmpty()) return if (inverted(ownLabel)) Inverted.OWN_LABEL else Inverted.NONE
+        // Sans libellé propre : seulement les textes VOISINS directs (même parent, aucun autre interrupteur),
+        // jamais un titre de fenêtre (« Do Not Sell or Share My Personal Information » au-dessus d'une case
+        // « vente autorisée » sans libellé, relecture du 04/12).
+        val parent = toggle.parent ?: return Inverted.NONE
+        if (parent.walk().count { it !== toggle && isToggle(it) } > 0) return Inverted.NONE
+        val neighbour = parent.children.filter { it !== toggle }
+            .flatMap { c -> c.walk().flatMap { canonTexts[it].orEmpty().asSequence() }.toList() }
             .firstOrNull { it.isNotEmpty() }.orEmpty()
-        return inverted(title)
+        return if (inverted(neighbour)) Inverted.NEIGHBOUR else Inverted.NONE
     }
 
     /** Bouton radio (classe ou rôle web), quelle que soit sa sécurité : sert seulement au choix du mode de reconnaissance. */
@@ -963,15 +974,21 @@ class ScreenAnalyzer(private val rules: Rules, private val guard: SafetyGuard = 
             // Activé : refus observé, laissé tel quel. Désactivé : le choix reste accepté, mais CYRAVA ne
             // l'active pas lui-même (sens déduit du libellé) : jamais touché, compté comme encore accepté
             // (jamais « vérifié », pas de validation avec « Ne pas valider dans le doute »).
-            if (state != null && isInvertedToggle(ownLabel, t, row, canonTexts)) {
-                if (state) {
+            when (if (state != null) invertedMeaning(ownLabel, t, canonTexts) else Inverted.NONE) {
+                Inverted.OWN_LABEL -> {
+                    if (state == true) keptOnSignatures.add(sig) else invertedOffSignatures.add(sig)
                     toggleStates[sig] = true
-                    keptOnSignatures.add(sig)
-                } else {
-                    toggleStates[sig] = true
-                    invertedOffSignatures.add(sig)
+                    continue
                 }
-                continue
+                // Sens deviné d'après un texte voisin (relecture du 04/12) : jamais « refus constaté ». Ni
+                // touché ni compté refusé : douteux, comme un état inconnu (jamais « vérifié »).
+                Inverted.NEIGHBOUR -> {
+                    unknownStates++
+                    unknownSignatures.add(sig)
+                    toggleStates[sig] = null
+                    continue
+                }
+                Inverted.NONE -> Unit
             }
             toggleStates[sig] = state
             if (state != true) continue
@@ -1369,7 +1386,9 @@ class ScreenAnalyzer(private val rules: Rules, private val guard: SafetyGuard = 
             "je refuse", "refuser", "bloquer", "desactiver", "limiter", "exclure", "interdire",
             "do not", "don t", "dont", "opt out", "optout", "object", "objection to", "reject", "block", "disable",
             "limit", "exclude", "refuse", "deny",
-            "nicht", "widerspruch", "widersprechen", "ablehnen", "blockieren",
+            "nicht verkaufen", "nicht teilen", "nicht weitergeben", "nicht verfolgen", "ich widerspreche", "keine",
+            "widerspruch", "widersprechen", "ablehnen", "blockieren",
+            "me opongo", "mi oppongo", "oponho me", "i object", "ik maak bezwaar",
             "no vender", "no compartir", "no permitir", "oponerse", "oposicion",
             "non vendere", "non condividere", "opporsi", "opposizione",
             "nao vender", "nao partilhar", "nao compartilhar", "opor me", "oposicao",
@@ -1377,7 +1396,16 @@ class ScreenAnalyzer(private val rules: Rules, private val guard: SafetyGuard = 
         )
 
         /** Formules sans ambiguïté, n'importe où dans un libellé court. */
-        val INVERTED_ANYWHERE = listOf("do not sell", "do not share", "opt out", "do not track", "ne pas vendre", "ne pas partager")
+        val INVERTED_ANYWHERE = listOf("do not sell", "do not share", "opt out", "do not track", "ne pas")
+
+        /** Verbes allemands en fin de libellé (« Personalisierung blockieren »). */
+        val INVERTED_ENDS = listOf("widersprechen", "blockieren", "ablehnen", "deaktivieren")
+
+        /** Un libellé qui parle de cookies (non) nécessaires n'est jamais une opposition. */
+        val NOT_INVERTED_STEMS = listOf(
+            "notwendig", "erforderlich", "essenziel", "essentiel", "necessair", "necessar", "essential", "esencial",
+            "noodzakelijk", "nodig", "strikt",
+        )
 
         /** Niveaux au plus pour retrouver le groupe d'un radio enveloppé seul (Firefox). */
         const val RADIO_GROUP_MAX_CLIMB = 3

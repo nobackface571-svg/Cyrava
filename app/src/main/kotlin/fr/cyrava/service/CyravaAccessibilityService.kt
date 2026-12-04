@@ -205,6 +205,8 @@ class CyravaAccessibilityService : AccessibilityService() {
                 // (« Action interrompue — erreur interne »), au lieu de disparaître sans rien dire.
                 try {
                     engine.abort("erreur interne de CYRAVA : traitement arrêté par sécurité")?.let { onOutcome(it) }
+                } catch (inner: CancellationException) {
+                    throw inner
                 } catch (inner: Exception) {
                     Log.e(TAG, "Erreur interne non enregistrée", inner)
                 }

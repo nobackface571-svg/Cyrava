@@ -18,6 +18,9 @@ class InterrupteursInversesTest {
         "Object to legitimate interest", "Refuser les cookies publicitaires", "Je refuse la publicité ciblée",
         "Bloquer les traceurs", "Désactiver la personnalisation", "Limiter l'utilisation de mes données",
         "Widerspruch", "Ne pas me suivre", "Do Not Track", "No vender mis datos",
+        // relecture du 04/12
+        "Me opongo", "Mi oppongo", "Oponho-me", "Ich widerspreche", "I object", "Ik maak bezwaar",
+        "Personalisierung blockieren", "Keine personalisierte Werbung", "Publicité : ne pas personnaliser",
     )
 
     private fun screen(label: String, checked: Boolean) = Tree.window(
@@ -39,7 +42,10 @@ class InterrupteursInversesTest {
     @Test
     fun `vrais consentements - toujours decoches`() {
         for (l in listOf("Publicité personnalisée", "Mesure d'audience", "Intérêt légitime", "Consentement", "Personalised ads",
-            "Réseaux sociaux", "Vente de données")) {
+            "Réseaux sociaux", "Vente de données",
+            // relecture du 04/12 : « nicht notwendig » = cookies NON nécessaires, un vrai consentement
+            "Nicht notwendige Cookies", "Nicht-essenzielle Cookies", "Nicht erforderliche Cookies",
+            "Cookies non nécessaires", "Cookies qui ne sont pas nécessaires", "Non-essential cookies")) {
             Tree.reset()
             val a = ScreenAnalyzer(rules).analyze(screen(l, checked = true))
             assertEquals("« $l » n'est plus décoché", 1, a.checkedToggles.size)
@@ -90,5 +96,52 @@ class InterrupteursInversesTest {
             assertTrue(r.outcome?.status.toString(), r.outcome?.status != OutcomeStatus.OPTIONS_SUCCESS)
             assertTrue(r.outcome?.reason.orEmpty(), r.outcome?.reason.orEmpty().contains("opposition"))
         }
+    }
+
+    /**
+     * Relecture du 04/12 : case SANS libellé sous un titre de fenêtre « Do Not Sell or Share My Personal
+     * Information ». Le titre ne doit jamais faire croire à une opposition constatée.
+     */
+    @Test
+    fun `case sans libelle sous un titre Do Not Sell - decochee, jamais prise pour une opposition`() {
+        val app = object : FakeApp("com.android.chrome") {
+            var on = true
+            var saved = false
+            override fun build(): SnapshotNode = if (saved) Tree.window(Tree.text("Home")) else Tree.window(
+                Tree.node(viewId = "onetrust-pc-sdk", children = listOf(
+                    Tree.text("Do Not Sell or Share My Personal Information"),
+                    Tree.text("We and our partners use cookies and your personal data for personalised ads."),
+                    Tree.group(Tree.group(Tree.text("Sale of Personal Data")), Tree.group(Tree.switch(null, on).onClick { on = !on })),
+                    Tree.button("Confirm My Choices").onClick { saved = true },
+                )),
+            )
+        }
+        val clock = FakeClock()
+        val r = runEngine(app, RefusalEngine(rules) { clock.now }.apply { holdWhenUnverifiable = true; completeRefusal = true }, clock)
+        // La case « vente autorisée » est un vrai consentement : décochée, puis relue désactivée.
+        assertFalse("case « vente autorisée » laissée activée", app.on)
+        if (r.outcome?.status == OutcomeStatus.OPTIONS_SUCCESS) assertFalse(app.on)
+        Tree.reset()
+        val a = ScreenAnalyzer(rules).analyze(Tree.window(
+            Tree.text("Do Not Sell or Share My Personal Information"),
+            Tree.text("We and our partners use cookies and your personal data."),
+            Tree.group(Tree.text("Sale of Personal Data"), Tree.switch(null, true)),
+            Tree.button("Confirm My Choices"),
+        ))
+        assertTrue("titre pris pour une opposition constatée", a.keptOnToggles.isEmpty())
+    }
+
+    /** Sens deviné d'après un texte voisin seulement : jamais touché, jamais compté refusé. */
+    @Test
+    fun `case sans libelle avec texte voisin Ne pas vendre - douteuse, jamais refus constate`() {
+        Tree.reset()
+        val a = ScreenAnalyzer(rules).analyze(Tree.window(
+            Tree.text("Vos choix : cookies, partenaires et intérêt légitime"),
+            Tree.group(Tree.text("Ne pas vendre mes données"), Tree.switch(null, true)),
+            Tree.button("Enregistrer"),
+        ))
+        assertTrue(a.keptOnToggles.isEmpty())
+        assertTrue(a.checkedToggles.isEmpty())
+        assertEquals(1, a.unknownToggleSignatures.size)
     }
 }

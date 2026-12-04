@@ -56,9 +56,9 @@ object DiagnosticExport {
             toJson(root, meta, analysis, Mode.VISIBLE, controlIssues = controlIssues).let { if (fits(it)) return it }
         } else {
             toJson(root, meta, analysis, controlIssues = controlIssues).let { if (fits(it)) return it }
+            toJson(root, meta, analysis, Mode.COMPACT, controlIssues = controlIssues).let { if (fits(it)) return it }
+            toJson(root, meta, analysis, Mode.VISIBLE, controlIssues = controlIssues).let { if (fits(it)) return it }
         }
-        toJson(root, meta, analysis, Mode.COMPACT, controlIssues = controlIssues).let { if (fits(it)) return it }
-        toJson(root, meta, analysis, Mode.VISIBLE, controlIssues = controlIssues).let { if (fits(it)) return it }
         var budget = 3000
         while (budget >= 50) {
             val json = toJson(root, meta, analysis, Mode.TRUNCATED, nodeBudget = budget, controlIssues = controlIssues)
