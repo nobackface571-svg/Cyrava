@@ -237,6 +237,7 @@ class ScreenAnalyzer(private val rules: Rules, private val guard: SafetyGuard = 
     ).map { (k, list) -> k to list.sortedByDescending { it.length } }
 
     private val confirmFormulas: Set<String> = rules.confirm.toSet()
+    private val optionsFormulas: Set<String> = rules.options.toSet()
     /** Marqueurs d'identifiant propres à une plateforme (« didomi », « appconsent »…), sans les mots génériques. */
     private val platformMarkers: List<String> = rules.platforms.flatMap { it.markers }.map { it.lowercase() }
 
@@ -290,6 +291,10 @@ class ScreenAnalyzer(private val rules: Rules, private val guard: SafetyGuard = 
             // « Submit order », « Confirm and pay » ne sont pas des « Confirmer ». Seuls des mots neutres
             // (« mes choix », « et fermer »…) sont tolérés autour d'une formule de validation.
             if (p in confirmFormulas && p !in rules.refusalFormulas && extra.split(' ').any { it !in NEUTRAL_CONFIRM_WORDS }) continue
+            // Même règle pour l'OUVERTURE DES RÉGLAGES (audit du 04/12, n° 2) : « Choisir mon offre », « Gérer
+            // mon compte », « Options de livraison » ne sont pas « Choisir », « Gérer », « Options ». Seuls des
+            // mots neutres (« les cookies », « mes choix », « de confidentialité »…) sont tolérés autour.
+            if (p in optionsFormulas && extra.split(' ').any { it !in NEUTRAL_OPTIONS_WORDS }) continue
             // ACCEPTATION d'un seul mot (« Consent », « Accepter ») : le lien « Consent-O-Matic » d'une
             // page AlternativeTo était pris pour un bouton « Consent » et la page pour une bannière
             // (21/11 au soir). Seuls des mots neutres sont tolérés autour (« Accepter et fermer »).
@@ -1371,6 +1376,20 @@ class ScreenAnalyzer(private val rules: Rules, private val guard: SafetyGuard = 
             "alles", "en", "sluiten", "nu", "optionele",
         )
         /** Mots tolérés autour d'une formule de validation (texte canonique). Pas de « tout / all » : ambigu. */
+        /** Mots tolérés autour d'une formule d'ouverture des réglages (texte canonique). */
+        val NEUTRAL_OPTIONS_WORDS = setOf(
+            // français
+            "les", "la", "le", "mes", "mon", "ma", "vos", "votre", "de", "des", "du", "d", "et", "cookies", "cookie",
+            "traceurs", "choix", "preferences", "parametres", "reglages", "options", "confidentialite", "consentement",
+            "consentements", "vie", "privee", "donnees", "finalites", "partenaires", "plus", "en", "savoir",
+            // anglais
+            "my", "the", "your", "and", "of", "cookie", "choices", "preferences", "settings", "options", "privacy",
+            "consent", "data", "purposes", "partners", "more",
+            // allemand, espagnol, italien, portugais, néerlandais
+            "cookie", "einstellungen", "datenschutz", "mis", "las", "los", "preferencias", "privacidad", "mie", "le",
+            "preferenze", "minhas", "preferencias", "privacidade", "mijn", "voorkeuren", "privacy",
+        )
+
         val NEUTRAL_CONFIRM_WORDS = setOf(
             // français
             "mes", "mon", "ma", "les", "la", "le", "vos", "votre", "et", "choix", "preferences", "parametres",

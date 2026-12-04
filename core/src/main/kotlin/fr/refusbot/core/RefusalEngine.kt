@@ -1386,6 +1386,9 @@ class RefusalEngine(
         if (a.expandables.isNotEmpty()) return false
         if (!s.scrollEnded && a.scrollTarget != null) return false
         if (a.buttons(ButtonKind.VENDOR_TAB).any { it.target != null && it.label !in s.visitedTabs }) return false
+        // Audit du 04/12 (n° 1) : centre de préférences en onglets. Une catégorie jamais ouverte (restante ou
+        // sautée) peut rester activée : « Autoriser la sélection » l'enregistrerait comme acceptée.
+        if (unvisitedCategories(s, a).isNotEmpty() || s.skippedCategories.isNotEmpty()) return false
         // Un bouton radio sélectionné qui n'est pas un refus reconnu (« Oui », « Activé ») : doute.
         val refusalRadios = a.buttons(ButtonKind.RADIO_REFUSE).mapTo(HashSet()) { it.labelNode }
         if (panel.walk().any { it.className.contains("RadioButton", ignoreCase = true) && it.isChecked && it !in refusalRadios }) return false
@@ -1754,6 +1757,7 @@ class RefusalEngine(
                 s.unknownToggleSignatures.isNotEmpty() -> "état de ${s.unknownToggleSignatures.size} interrupteur(s) non communiqué par l'appli, non vérifiés"
                 s.captureTruncated -> "fenêtre trop longue pour être relue en entier : refus non vérifié"
                 s.unreadableChoices > 0 -> "${s.unreadableChoices} choix « Refuser » / « Non » cliqué(s) dont l'appli ne publie pas l'état"
+                s.skippedCategories.isNotEmpty() -> "catégorie(s) de cookies non ouverte(s) : ${s.skippedCategories.size}"
                 else -> "${s.knownOnUntried().size} interrupteur(s) vu(s) activé(s) sans avoir pu être désactivé(s)"
             }
         } else if (status == OutcomeStatus.OPTIONS_SUCCESS && reason == null && s.seenToggles.isEmpty()) {

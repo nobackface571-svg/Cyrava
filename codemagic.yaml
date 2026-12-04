@@ -107,6 +107,16 @@ workflows:
             echo "RELEASE_KEY_PASSWORD=$CM_KEY_PASSWORD"
           } >> "$CM_ENV"
 
+      # Audit du 04/12 (n° 4) : jamais de version signee depuis une autre branche que main, ni sans tests.
+      - name: Verifier la branche (main uniquement) et lancer les tests
+        script: |
+          set -euo pipefail
+          if [ "${CM_BRANCH:-}" != "main" ]; then
+            echo "ERREUR : une version signee ne se compile que depuis la branche main (branche actuelle : ${CM_BRANCH:-inconnue})."
+            exit 1
+          fi
+          ./gradlew --no-daemon --warning-mode all test --stacktrace
+
       - name: Compiler l'APK final signe avec la cle personnelle
         script: |
           set -euo pipefail
