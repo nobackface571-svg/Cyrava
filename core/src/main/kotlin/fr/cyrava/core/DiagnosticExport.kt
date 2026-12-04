@@ -25,6 +25,8 @@ object DiagnosticExport {
     /** Mode d'export : complet, puis de plus en plus réduit pour tenir dans [maxBytes]. */
     enum class Mode(val label: String) {
         FULL("complet"),
+        /** Fenêtre de cookies en entier ; ailleurs, seulement ce qui est visible à l'écran (audit du 04/12, M3). */
+        SCOPED("fenêtre de cookies complète, reste de l'écran limité aux éléments visibles"),
         COMPACT("compact : valeurs par défaut omises"),
         VISIBLE("visible : éléments hors écran omis"),
         TRUNCATED("tronqué : limite de taille atteinte"),
@@ -46,7 +48,15 @@ object DiagnosticExport {
         controlIssues: List<ControlIssue> = emptyList(),
     ): String {
         fun fits(json: String) = json.toByteArray(Charsets.UTF_8).size <= maxBytes
-        toJson(root, meta, analysis, controlIssues = controlIssues).let { if (fits(it)) return it }
+        // Audit approfondi du 04/12 (M3) : la fenêtre de cookies étant repérée, le reste de la page (article
+        // caché sous l'écran, contenu sans rapport) n'est plus exporté ; seul ce qui est visible l'est.
+        val panel = analysis?.panelRoot
+        if (panel != null) {
+            toJson(root, meta, analysis, Mode.SCOPED, controlIssues = controlIssues, panel = panel).let { if (fits(it)) return it }
+            toJson(root, meta, analysis, Mode.VISIBLE, controlIssues = controlIssues).let { if (fits(it)) return it }
+        } else {
+            toJson(root, meta, analysis, controlIssues = controlIssues).let { if (fits(it)) return it }
+        }
         toJson(root, meta, analysis, Mode.COMPACT, controlIssues = controlIssues).let { if (fits(it)) return it }
         toJson(root, meta, analysis, Mode.VISIBLE, controlIssues = controlIssues).let { if (fits(it)) return it }
         var budget = 3000
@@ -68,6 +78,7 @@ object DiagnosticExport {
         mode: Mode,
         nodeBudget: Int = Int.MAX_VALUE,
         controlIssues: List<ControlIssue> = emptyList(),
+        panel: UiNode? = null,
     ): String {
         val doc = LinkedHashMap<String, Any?>()
         doc["format"] = "cyrava-diagnostic-1"
@@ -102,13 +113,14 @@ object DiagnosticExport {
         }
         doc["exportMode"] = mode.label
         val counter = intArrayOf(nodeBudget)
-        doc["root"] = reducedNode(root, mode, counter)
+        doc["root"] = reducedNode(root, mode, counter, panel)
         if (mode == Mode.TRUNCATED) doc["exportedNodes"] = nodeBudget - maxOf(counter[0], 0)
         return MiniJson.write(doc, indent = 0)
     }
 
     /** Nœud réduit : valeurs par défaut omises ; en mode VISIBLE ou TRUNCATED, branches hors écran omises. */
-    private fun reducedNode(n: UiNode, mode: Mode, budget: IntArray): Map<String, Any?> {
+    private fun reducedNode(n: UiNode, mode: Mode, budget: IntArray, panel: UiNode? = null, insidePanel: Boolean = false): Map<String, Any?> {
+        val inside = insidePanel || (panel != null && n === panel)
         budget[0]--
         val full = nodeToMap(n, withChildren = false).toMutableMap()
         // Valeurs par défaut retirées (le lecteur les suppose) : gain de place important.
@@ -121,7 +133,8 @@ object DiagnosticExport {
         full.remove("actions")
         if (n.isAccessibilityDataSensitive) return full
         val kids = n.children.filter { c ->
-            mode == Mode.COMPACT || c.walk().any { it.isVisibleToUser && !it.bounds.isEmpty }
+            mode == Mode.COMPACT || (mode == Mode.SCOPED && (inside || c === panel || (panel != null && panel.isDescendantOf(c)))) ||
+                c.walk().any { it.isVisibleToUser && !it.bounds.isEmpty }
         }
         val out = ArrayList<Map<String, Any?>>()
         for (c in kids) {
@@ -129,7 +142,7 @@ object DiagnosticExport {
                 full["childrenOmitted"] = kids.size - out.size
                 break
             }
-            out.add(reducedNode(c, mode, budget))
+            out.add(reducedNode(c, mode, budget, panel, inside))
         }
         if (out.isNotEmpty()) full["children"] = out
         return full

@@ -201,6 +201,13 @@ class CyravaAccessibilityService : AccessibilityService() {
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Session interrompue", e)
+                // Audit approfondi du 04/12 (M4) : une erreur interne laisse une trace dans l'historique
+                // (« Action interrompue — erreur interne »), au lieu de disparaître sans rien dire.
+                try {
+                    engine.abort("erreur interne de CYRAVA : traitement arrêté par sécurité")?.let { onOutcome(it) }
+                } catch (inner: Exception) {
+                    Log.e(TAG, "Erreur interne non enregistrée", inner)
+                }
                 engine.reset()
             } finally {
                 refusBot.recordWork(SystemClock.elapsedRealtime() - started, runActed)
