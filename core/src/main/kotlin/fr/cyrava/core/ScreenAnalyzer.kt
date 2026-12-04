@@ -129,6 +129,11 @@ class ScreenAnalysis(
     val scopeComplete: Boolean = false,
     /** Interrupteurs activés légitimement (toujours actif, « Nécessaires », état activé = refus). */
     val keptOnToggles: Set<String> = emptySet(),
+    /**
+     * Interrupteurs « à l'envers » (« Ne pas vendre mes données », « Je m'oppose ») trouvés DÉSACTIVÉS :
+     * l'opposition n'est pas activée, le choix reste accepté. Comptés comme activés, jamais touchés.
+     */
+    val invertedOffToggles: Set<String> = emptySet(),
     /** Panneau de consentement retenu (null si aucun) : les validations sont cherchées DEDANS. */
     val panelRoot: UiNode? = null,
     /**
@@ -333,6 +338,26 @@ class ScreenAnalyzer(private val rules: Rules, private val guard: SafetyGuard = 
         val wrapper = !only.isClickable && only.text.isNullOrBlank() && only.contentDescription.isNullOrBlank() &&
             only.children.count { it.isClickable } >= 2
         return if (wrapper) only.children else menu.children
+    }
+
+    /**
+     * Interrupteur dont l'état ACTIVÉ signifie un refus : son propre libellé (ou, sans libellé, le titre
+     * court de sa ligne) commence par une négation ou un mot d'opposition (« Ne pas vendre… », « Je
+     * m'oppose », « Opt-out », « Object to legitimate interest », « Widerspruch »…), ou contient une
+     * formule sans ambiguïté (« do not sell », « opt out », « do not track »). Un long texte de
+     * description n'est jamais pris en compte : il dit souvent « vous pouvez vous opposer » d'une
+     * finalité qui, elle, est un vrai consentement.
+     */
+    private fun isInvertedToggle(ownLabel: String, toggle: UiNode, row: UiNode, canonTexts: Map<UiNode, List<String>>): Boolean {
+        fun inverted(label: String): Boolean {
+            if (label.isEmpty() || TextNormalizer.wordCount(label) > INVERTED_MAX_WORDS) return false
+            return INVERTED_STARTS.any { label == it || label.startsWith("$it ") } ||
+                INVERTED_ANYWHERE.any { TextNormalizer.containsPhrase(label, it) }
+        }
+        if (ownLabel.isNotEmpty()) return inverted(ownLabel)
+        val title = row.walk().filter { it !== toggle }.map { canonTexts[it].orEmpty().firstOrNull().orEmpty() }
+            .firstOrNull { it.isNotEmpty() }.orEmpty()
+        return inverted(title)
     }
 
     /** Bouton radio (classe ou rôle web), quelle que soit sa sécurité : sert seulement au choix du mode de reconnaissance. */
@@ -903,6 +928,8 @@ class ScreenAnalyzer(private val rules: Rules, private val guard: SafetyGuard = 
         val unknownSignatures = LinkedHashSet<String>()
         val checked = ArrayList<ToggleCandidate>()
         val keptOnSignatures = LinkedHashSet<String>()
+        /** Interrupteurs « à l'envers » trouvés désactivés : opposition non activée, donc choix encore accepté. */
+        val invertedOffSignatures = LinkedHashSet<String>()
         val sigCounts = HashMap<String, Int>()
         // Libellés génériques répétés (« Consentement », « Intérêt légitime ») : ils ne distinguent pas les lignes.
         val sharedLabels = toggleNodes.map { canonTexts[it].orEmpty().joinToString(" ") }
@@ -930,6 +957,21 @@ class ScreenAnalyzer(private val rules: Rules, private val guard: SafetyGuard = 
             if (state == null) {
                 unknownStates++
                 unknownSignatures.add(sig)
+            }
+            // Audit approfondi du 04/12 (C1) : interrupteur « à l'envers » (« Ne pas vendre mes données »,
+            // « Je m'oppose », « Opt-out »…) : ACTIVÉ veut dire REFUSÉ. Le décocher retirerait l'opposition.
+            // Activé : refus observé, laissé tel quel. Désactivé : le choix reste accepté, mais CYRAVA ne
+            // l'active pas lui-même (sens déduit du libellé) : jamais touché, compté comme encore accepté
+            // (jamais « vérifié », pas de validation avec « Ne pas valider dans le doute »).
+            if (state != null && isInvertedToggle(ownLabel, t, row, canonTexts)) {
+                if (state) {
+                    toggleStates[sig] = true
+                    keptOnSignatures.add(sig)
+                } else {
+                    toggleStates[sig] = true
+                    invertedOffSignatures.add(sig)
+                }
+                continue
             }
             toggleStates[sig] = state
             if (state != true) continue
@@ -1094,6 +1136,7 @@ class ScreenAnalyzer(private val rules: Rules, private val guard: SafetyGuard = 
             offscreenRefusal = offscreenRefusal,
             scopeComplete = scopedRoot != null && scopedRoot.walk().none { it.childrenOmitted },
             keptOnToggles = keptOnSignatures,
+            invertedOffToggles = invertedOffSignatures,
             panelRoot = scopedRoot,
             searchScrollTarget = searchScrollTarget,
             offscreenConfirm = offscreenConfirm,
@@ -1317,6 +1360,25 @@ class ScreenAnalyzer(private val rules: Rules, private val guard: SafetyGuard = 
     }
 
     private companion object {
+        /** Libellé court seulement (« Ne pas vendre mes informations personnelles »), jamais une description. */
+        const val INVERTED_MAX_WORDS = 10
+
+        /** Débuts de libellé qui font d'un interrupteur ACTIVÉ un refus (forme canonique). */
+        val INVERTED_STARTS = listOf(
+            "ne pas", "ne jamais", "je m oppose", "m opposer", "s opposer", "opposition", "objecter", "objection",
+            "je refuse", "refuser", "bloquer", "desactiver", "limiter", "exclure", "interdire",
+            "do not", "don t", "dont", "opt out", "optout", "object", "objection to", "reject", "block", "disable",
+            "limit", "exclude", "refuse", "deny",
+            "nicht", "widerspruch", "widersprechen", "ablehnen", "blockieren",
+            "no vender", "no compartir", "no permitir", "oponerse", "oposicion",
+            "non vendere", "non condividere", "opporsi", "opposizione",
+            "nao vender", "nao partilhar", "nao compartilhar", "opor me", "oposicao",
+            "niet verkopen", "niet delen", "bezwaar",
+        )
+
+        /** Formules sans ambiguïté, n'importe où dans un libellé court. */
+        val INVERTED_ANYWHERE = listOf("do not sell", "do not share", "opt out", "do not track", "ne pas vendre", "ne pas partager")
+
         /** Niveaux au plus pour retrouver le groupe d'un radio enveloppé seul (Firefox). */
         const val RADIO_GROUP_MAX_CLIMB = 3
 

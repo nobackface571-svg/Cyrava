@@ -634,6 +634,9 @@ class RefusalEngine(
         // Libellé lisible de chaque interrupteur vu (pour nommer les non vérifiés dans le diagnostic).
         s.toggleLabels.putAll(a.toggleLabelsBySignature)
         s.keptOn.addAll(a.keptOnToggles)
+        s.invertedOff.addAll(a.invertedOffToggles)
+        // Une opposition relue activée n'est plus « laissée désactivée ».
+        s.invertedOff.removeAll(a.keptOnToggles)
         s.unknownToggleSignatures.addAll(a.unknownToggleSignatures)
         for ((sig, isChecked) in a.toggleStates) {
             val stateUnknown = sig in a.unknownToggleSignatures || isChecked == null
@@ -1108,7 +1111,11 @@ class RefusalEngine(
                 val doubtful = (s.unknownToggleSignatures + s.blockedToggles + s.stillChecked + unconfirmed + s.knownOnUntried()).toSet()
                 if (doubtful.isNotEmpty()) {
                     return fallbackOr(
-                        "${doubtful.size} interrupteur(s) impossibles à lire ou à désactiver : validation laissée à l'utilisateur",
+                        if (s.invertedOff.isNotEmpty() && doubtful.all { it in s.invertedOff }) {
+                            "${s.invertedOff.size} option(s) d'opposition (« Ne pas vendre », « Je m'oppose »…) à activer à la main : validation laissée à l'utilisateur"
+                        } else {
+                            "${doubtful.size} interrupteur(s) impossibles à lire ou à désactiver : validation laissée à l'utilisateur"
+                        },
                         handedOver = true,
                     )
                 }
@@ -1767,6 +1774,7 @@ class RefusalEngine(
                 s.captureTruncated -> "fenêtre trop longue pour être relue en entier : refus non vérifié"
                 s.unreadableChoices > 0 -> "${s.unreadableChoices} choix « Refuser » / « Non » cliqué(s) dont l'appli ne publie pas l'état"
                 s.skippedCategories.isNotEmpty() -> "catégorie(s) de cookies non ouverte(s) : ${s.skippedCategories.size}"
+                s.invertedOff.isNotEmpty() -> "${s.invertedOff.size} option(s) d'opposition (« Ne pas vendre », « Je m'oppose »…) laissée(s) désactivée(s) : à activer à la main"
                 else -> "${s.knownOnUntried().size} interrupteur(s) vu(s) activé(s) sans avoir pu être désactivé(s)"
             }
         } else if (status == OutcomeStatus.OPTIONS_SUCCESS && reason == null && s.seenToggles.isEmpty()) {
@@ -1871,6 +1879,9 @@ class RefusalEngine(
         val lastToggleStates = HashMap<String, Boolean?>()
         /** Interrupteurs activés légitimement (toujours actif, « Nécessaires », état activé = refus). */
         val keptOn = HashSet<String>()
+
+        /** Interrupteurs « à l'envers » vus désactivés (opposition non activée) : choix encore accepté. */
+        val invertedOff = HashSet<String>()
 
         /**
          * Libellé lisible de chaque interrupteur vu pendant la session (nom de la finalité ou du
