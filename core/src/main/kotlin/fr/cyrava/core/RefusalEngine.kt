@@ -1671,6 +1671,10 @@ class RefusalEngine(
         if (retryWithDirectRefusal) {
             cooldowns.remove(s.packageName)
         } else {
+            // Audit approfondi du 04/12 (F3) : délais expirés retirés, la mémoire ne grossit pas sans fin.
+            val nowForCleanup = clock()
+            cooldowns.entries.removeIf { it.value.first <= nowForCleanup }
+            shortCooldowns.entries.removeIf { it.value.first <= nowForCleanup }
             cooldowns[s.packageName] = (clock() + pause) to if (anyWindow) setOf(ANY_WINDOW) else s.seenKeys.toSet()
         }
         if (!success && BrowserPolicy.isBrowser(s.packageName)) {
