@@ -16,7 +16,7 @@ fi
 export TEST_KEYSTORE_PATH="$TESTKS" TEST_KEYSTORE_PASSWORD=android TEST_KEY_ALIAS=androiddebugkey TEST_KEY_PASSWORD=android
 expect_refusal() { # $1 = description ; le reste = variables d'environnement
   local name=$1; shift
-  if env -u RELEASE_KEYSTORE_PATH -u RELEASE_KEYSTORE_PASSWORD -u RELEASE_KEY_ALIAS -u RELEASE_KEY_PASSWORD -u REFUSBOT_PUBLICATION \
+  if env -u RELEASE_KEYSTORE_PATH -u RELEASE_KEYSTORE_PASSWORD -u RELEASE_KEY_ALIAS -u RELEASE_KEY_PASSWORD -u CYRAVA_PUBLICATION \
        "$@" ./gradlew -q --console=plain :app:help > "$TMP/verif-signature.log" 2>&1; then
     echo "❌ $name : Gradle aurait dû refuser"; fails=$((fails + 1))
   elif grep -q "refusée" "$TMP/verif-signature.log"; then
@@ -26,7 +26,7 @@ expect_refusal() { # $1 = description ; le reste = variables d'environnement
   fi
 }
 expect_refusal "version 9.9.9 sans clé" VERSION_NAME=9.9.9
-expect_refusal "publication demandée sans clé" VERSION_NAME=9.9.9-essai REFUSBOT_PUBLICATION=true
+expect_refusal "publication demandée sans clé" VERSION_NAME=9.9.9-essai CYRAVA_PUBLICATION=true
 expect_refusal "clé incomplète (mot de passe manquant)" VERSION_NAME=9.9.9 RELEASE_KEYSTORE_PATH="$TESTKS" RELEASE_KEY_ALIAS=x
 expect_refusal "clé de test présentée comme clé de publication" VERSION_NAME=9.9.9 RELEASE_KEYSTORE_PATH="$TESTKS" \
   RELEASE_KEYSTORE_PASSWORD=android RELEASE_KEY_ALIAS=androiddebugkey RELEASE_KEY_PASSWORD=android
@@ -49,7 +49,7 @@ elif grep -q "clé de test" "$TMP/verif-signature.log"; then
 else
   echo "❌ clé réencodée refusée pour une autre raison"; tail -5 "$TMP/verif-signature.log"; fails=$((fails + 1))
 fi
-if env -u RELEASE_KEYSTORE_PATH -u REFUSBOT_PUBLICATION VERSION_NAME=9.9.9-dev.1 ./gradlew -q --console=plain :app:help > "$TMP/verif-signature.log" 2>&1; then
+if env -u RELEASE_KEYSTORE_PATH -u CYRAVA_PUBLICATION VERSION_NAME=9.9.9-dev.1 ./gradlew -q --console=plain :app:help > "$TMP/verif-signature.log" 2>&1; then
   echo "✅ compilation de test (9.9.9-dev.1) : acceptée"
 else
   echo "❌ compilation de test refusée"; tail -5 "$TMP/verif-signature.log"; fails=$((fails + 1))

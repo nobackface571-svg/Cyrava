@@ -2,7 +2,7 @@
 
 ## Objectif
 
-Le scénario `scenario=ump` de l'application `fr.refusbot.demo` utilise le SDK Android officiel
+Le scénario `scenario=ump` de l'application `fr.cyrava.demo` utilise le SDK Android officiel
 `com.google.android.ump:user-messaging-platform:4.0.0`. Il ne charge aucune page HTML qui imite
 Google UMP. Les scénarios `bandeau`, `accepte` et `inspection` restent des fixtures CMP génériques.
 
@@ -11,7 +11,7 @@ Google UMP. Les scénarios `bandeau`, `accepte` et `inspection` restent des fixt
 1. Se connecter à [Google AdMob](https://admob.google.com/).
 2. Dans **Applications**, ajouter/enregistrer une application Android de démonstration. L'application
    peut être distincte de CYRAVA ; utiliser le package de démonstration
-   `fr.refusbot.demo` si AdMob demande un nom de package.
+   `fr.cyrava.demo` si AdMob demande un nom de package.
 3. Ouvrir **Confidentialité et messages** dans la barre latérale.
 4. Dans la fiche des messages liés aux réglementations européennes, choisir **Créer** ou **Gérer**,
    puis créer un message pour les utilisateurs de l'EEE/Royaume-Uni/Suisse selon les choix proposés.

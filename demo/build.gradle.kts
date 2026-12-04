@@ -13,7 +13,7 @@ val umpDemoAdMobAppId = providers.gradleProperty("umpDemoAdMobAppId").orNull
     ?: defaultSampleAdMobAppId
 
 android {
-    namespace = "fr.refusbot.demo"
+    namespace = "fr.cyrava.demo"
     compileSdk {
         version = release(37) {
             minorApiLevel = 0
@@ -21,7 +21,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "fr.refusbot.demo"
+        applicationId = "fr.cyrava.demo"
         minSdk = 26
         targetSdk = 37
         versionCode = 1

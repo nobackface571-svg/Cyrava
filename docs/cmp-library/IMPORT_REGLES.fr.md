@@ -36,7 +36,7 @@ provenance est rappelée dans `rules.json` (`_buttonIds`).
    garde-fou s'applique au clic ; seuls les boutons d'une fenêtre de consentement reconnue sont
    lus ; un fichier de règles importé ne peut ni ajouter ni retirer d'identifiants.
 
-Tests : `core/src/test/kotlin/fr/refusbot/core/ButtonIdsSafetyTest.kt`.
+Tests : `core/src/test/kotlin/fr/cyrava/core/ButtonIdsSafetyTest.kt`.
 
 ## Mettre à jour
 ```

@@ -22,10 +22,10 @@
 This is the project's rule no. 1, and it does not depend on any setting:
 
 - **In every profile** (Careful, Strict, Observation), CYRAVA never taps an accept, purchase or subscription button.
-- **Every tap goes through a safety guard** ([`SafetyGuard.kt`](core/src/main/kotlin/fr/refusbot/core/SafetyGuard.kt)), checked twice: when the decision is made, then right before the action. Any button or switch whose text contains *accepter, accept, agree, autoriser, allow, consentir, s'abonner, acheter…* is blocked, unless it **exactly** matches a known rejection phrase ("Continue without accepting", "I do not accept"…).
+- **Every tap goes through a safety guard** ([`SafetyGuard.kt`](core/src/main/kotlin/fr/cyrava/core/SafetyGuard.kt)), checked twice: when the decision is made, then right before the action. Any button or switch whose text contains *accepter, accept, agree, autoriser, allow, consentir, s'abonner, acheter…* is blocked, unless it **exactly** matches a known rejection phrase ("Continue without accepting", "I do not accept"…).
 - **When in doubt, CYRAVA does nothing**: the pop-up stays open and you decide.
-- **An imported rules file cannot bypass the safety guard**: it is rejected if it contains the slightest accept word ([`RulesValidator.kt`](core/src/main/kotlin/fr/refusbot/core/RulesValidator.kt)).
-- **Automated tests check this on every code change** (`SafetyGuardTest`, `SafetyRegressionTest`, `ButtonIdsSafetyTest`…, in [`core/src/test`](core/src/test/kotlin/fr/refusbot/core)).
+- **An imported rules file cannot bypass the safety guard**: it is rejected if it contains the slightest accept word ([`RulesValidator.kt`](core/src/main/kotlin/fr/cyrava/core/RulesValidator.kt)).
+- **Automated tests check this on every code change** (`SafetyGuardTest`, `SafetyRegressionTest`, `ButtonIdsSafetyTest`…, in [`core/src/test`](core/src/test/kotlin/fr/cyrava/core)).
 
 A single exception, deliberate and fixed in the code: "Allow selection" ("Autoriser la sélection"), only when **every** switch has been seen rejected (the button then saves your rejection).
 
@@ -256,7 +256,7 @@ Simulated pop-up scenarios to check the decision engine on the phone, without to
 4. the browser is not Samsung Internet;
 5. otherwise, make a capture in the diagnostic centre: this pop-up's wording is probably unknown.
 
-**When uninstalling, I still see `fr.refusbot`.** That is the old beta 1 (identifier `fr.refusbot`), still installed next to the new one (`fr.cyrava`): for Android, they are two different apps. Uninstall the one showing `fr.refusbot`. The source code folders are still named `fr.refusbot`, but this is not visible anywhere on the phone.
+**When uninstalling, I still see `fr.cyrava`.** That is the old beta 1 (identifier `fr.cyrava`), still installed next to the new one (`fr.cyrava`): for Android, they are two different apps. Uninstall the one showing `fr.cyrava`. The source code folders are still named `fr.cyrava`, but this is not visible anywhere on the phone.
 
 **"Partial rejection": is it serious?** The rejection was saved but not everything could be checked. The reason is in the history. To avoid it, leave "Don't confirm when in doubt" on: you will then finish the rare doubtful pop-ups yourself.
 
@@ -291,7 +291,7 @@ app/src/main/assets/cmp-catalog.json  Platform catalogue (checked by scripts/cmp
 demo/   Test app: real Google UMP SDK + generic CMP pop-ups in a WebView.
 ```
 
-- App identifier: `fr.cyrava` (since beta 2). The Kotlin code packages remain `fr.refusbot` (Gradle `namespace`), which changes nothing for users.
+- App identifier and Kotlin code packages: `fr.cyrava` (code packages renamed from `fr.refusbot` on 04/12).
 - Tests: `./gradlew test` — full check: `./gradlew test :app:lintRelease :app:assembleRelease`.
 - Builds and tests, started by hand: `codemagic.yaml`. Emulator test: `.github/workflows/e2e.yml` and `.github/scripts/e2e.sh`.
 - See also [ARCHITECTURE.md](ARCHITECTURE.md) (in French), [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md) and [CHANGELOG.md](CHANGELOG.md).

@@ -1,4 +1,4 @@
-# RefusBot n'utilise pas de réflexion : les règles par défaut d'Android suffisent.
+# CYRAVA n'utilise pas de réflexion : les règles par défaut d'Android suffisent.
 # Les services (accessibilité, tuiles) et le FileProvider sont conservés via le manifeste.
 
 # Pas d'obfuscation des noms (retrait et optimisation du code conservés) : le rapport de plantage

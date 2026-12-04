@@ -78,9 +78,9 @@ jobs:
             exit 1
           fi
           mkdir -p dist
-          cp app/build/outputs/apk/debug/app-debug.apk dist/RefusBot-debug.apk
-          cp app/build/outputs/apk/release/app-release.apk dist/RefusBot-release-test.apk
-          cp demo/build/outputs/apk/debug/demo-debug.apk dist/RefusBot-demo-debug.apk
+          cp app/build/outputs/apk/debug/app-debug.apk dist/CYRAVA-debug.apk
+          cp app/build/outputs/apk/release/app-release.apk dist/CYRAVA-release-test.apk
+          cp demo/build/outputs/apk/debug/demo-debug.apk dist/CYRAVA-demo-debug.apk
           sha256sum dist/*.apk | tee dist/SHA256SUMS.txt
           {
             echo "### Compilation terminée"
@@ -98,6 +98,6 @@ jobs:
       - name: Publier les APK compilés
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: RefusBot-APK-compilation
+          name: CYRAVA-APK-compilation
           path: dist/*
           if-no-files-found: error
