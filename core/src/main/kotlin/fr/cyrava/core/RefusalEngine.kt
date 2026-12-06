@@ -917,7 +917,8 @@ class RefusalEngine(
             a.buttons(ButtonKind.GLOBAL_REJECT).none { it.target != null }
         ) {
             s.offscreenScrolls++
-            val target = a.scrollTarget
+            // Google (07/12) : pas de liste d'interrupteurs, mais la zone défilante qui contient « Tout refuser ».
+            val target = a.scrollTarget ?: a.searchScrollTarget?.takeIf { a.reachableRefusal }
             return if (target != null) {
                 scrollAct(s, a, Op.Scroll(target), "défilement vers « Tout refuser »")
             } else {
