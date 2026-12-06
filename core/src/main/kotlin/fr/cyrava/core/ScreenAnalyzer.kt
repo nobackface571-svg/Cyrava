@@ -223,6 +223,9 @@ private val PAGE_START_KINDS = setOf(
     ButtonKind.REFUSE, ButtonKind.GLOBAL_REJECT, ButtonKind.ACCEPT, ButtonKind.RADIO_REFUSE,
 )
 
+/** Marqueurs d'identifiant trop courants pour désigner une plateforme sur un simple bouton (01/12). */
+private val GENERIC_ID_MARKERS = setOf("cookie", "consent", "gdpr", "tcf")
+
 /** Boutons qui prouvent un vrai choix de consentement (pas une simple navigation). */
 private val SESSION_START_KINDS = setOf(
     ButtonKind.REFUSE, ButtonKind.GLOBAL_REJECT, ButtonKind.ACCEPT, ButtonKind.CONFIRM, ButtonKind.RADIO_REFUSE,
@@ -543,8 +546,15 @@ class ScreenAnalyzer(private val rules: Rules, private val guard: SafetyGuard = 
             val text = if (textReadable) allCanonTexts[n].orEmpty().joinToString(" ") else ""
             val found = rules.hints.filterTo(LinkedHashSet()) { TextNormalizer.containsPhrase(text, it) }
             val id = n.viewId?.lowercase()
-            if (id != null && rules.cmpMarkers.any { id.contains(it) }) {
-                rules.cmpMarkers.firstOrNull { id.contains(it) }?.let { found.add("id:$it") }
+            if (id != null) {
+                // Essais du 01/12 (Mon Compte Formation, Chrome) : le bouton « Gestion des cookies » du pied
+                // de page s'appelle « buttonCookies ». Le marqueur générique « cookie » en faisait un indice
+                // de plateforme, et CYRAVA ouvrait une session sur une page sans bandeau (9 « Refus
+                // impossible » pour rien). Un marqueur générique (cookie, consent, gdpr, tcf) ne compte
+                // donc que sur un CONTENEUR (« cookie-banner »), jamais sur un simple bouton ou lien sans
+                // enfant. Les marqueurs propres à une plateforme (« didomi », « onetrust »…) comptent partout.
+                rules.cmpMarkers.firstOrNull { m -> id.contains(m) && (n.children.isNotEmpty() || m !in GENERIC_ID_MARKERS) }
+                    ?.let { found.add("id:$it") }
             }
             found
         }
@@ -790,7 +800,9 @@ class ScreenAnalyzer(private val rules: Rules, private val guard: SafetyGuard = 
             for (n in nodes) {
                 if (!visible(n) && !markerReadable(n)) continue
                 val id = n.viewId?.lowercase() ?: continue
-                rules.cmpMarkers.firstOrNull { id.contains(it) }?.let { hints.add("id:$it") }
+                // Même règle que pour le choix du panneau (01/12) : marqueur générique sur un conteneur seulement.
+                rules.cmpMarkers.firstOrNull { m -> id.contains(m) && (n.children.isNotEmpty() || m !in GENERIC_ID_MARKERS) }
+                    ?.let { hints.add("id:$it") }
             }
         }
 
