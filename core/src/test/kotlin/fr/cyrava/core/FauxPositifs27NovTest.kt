@@ -18,7 +18,7 @@ import org.junit.Test
  *   concluait « pas une fenêtre de consentement » (les boutons « gras / souligné » de l'éditeur de réponse
  *   passaient pour des interrupteurs).
  * Les trois captures sont les vrais diagnostics du téléphone, pseudonyme de l'auteur remplacé. Le reste est
- * simulé : aucun essai sur téléphone ici.
+ * simulé dans ce test.
  */
 class FauxPositifs27NovTest {
     private val rules = TestRules.rules

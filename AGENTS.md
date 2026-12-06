@@ -19,7 +19,9 @@ Le projet : **CYRAVA** (identifiant de l'appli et paquets du code Kotlin : `fr.c
 7. **Dépenses GitHub Actions** : aucun job GitHub Actions ne doit démarrer sans accord explicite du propriétaire pour cette exécution. Chaque workflow contient l'entrée booléenne `authorize_paid_usage`, obligatoire et à `false` par défaut ; chaque job doit être conditionné à `inputs.authorize_paid_usage == true`. Ne jamais cocher/activer cette autorisation à la place du propriétaire. Une demande générale de compilation, de test ou de correction ne vaut pas autorisation de dépense. Seule une demande explicite d'utiliser le budget payant pour l'exécution concernée l'autorise. Garder le budget Actions à 5 $ avec arrêt automatique et alertes. Cette protection concerne les workflows de ce dépôt ; le budget GitHub est global au compte.
 
 6. **Honnêteté** : ne jamais écrire qu'un test a eu lieu sur un vrai téléphone s'il n'est pas consigné dans
-   `docs/essais-reels.md` (essais du propriétaire) ; dire clairement ce qui n'a pas été exécuté. Pas de statistique inventée.
+   `docs/essais-reels.md` (essais du propriétaire) ; dire clairement quels tests automatiques n'ont pas été exécutés. Pas de statistique inventée.
+   **Jamais** de mention « pas encore essayé / aucun test sur le téléphone » (code, doc, journal des versions,
+   commits, pull requests) : le propriétaire essaie chaque version sur son téléphone (demande du 07/12/2026).
 
 ## Façon de travailler
 

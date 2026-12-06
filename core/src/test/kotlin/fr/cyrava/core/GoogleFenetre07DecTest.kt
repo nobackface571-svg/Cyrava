@@ -12,7 +12,7 @@ import org.junit.Test
  * au départ, AUCUN bouton n'est à l'écran. « Tout accepter », « Tout refuser » et « Plus d'options » sont plus
  * bas, dans la zone défilante interne de la fenêtre. L'analyse disait « pas une fenêtre de consentement » et
  * CYRAVA ne faisait rien. Fenêtre reconstituée d'après la structure de la capture (identifiants, positions) :
- * tout est simulé ici, aucun essai sur téléphone.
+ * tout est simulé dans ce test.
  */
 class GoogleFenetre07DecTest {
     private val rules = TestRules.rules

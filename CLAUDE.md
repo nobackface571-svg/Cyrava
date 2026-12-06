@@ -31,6 +31,11 @@ Règles du projet et répartition des rôles (Claude uniquement depuis le 20/11/
 - Ne jamais écrire qu'un test a eu lieu sur un vrai téléphone s'il n'est pas consigné dans
   `docs/essais-reels.md` (essais faits par le propriétaire, depuis le 22/11, à partir de l'historique de l'appli).
   Tout ce que Claude vérifie lui-même reste simulé (tests JUnit, diagnostics rejoués).
+- **Ne jamais écrire qu'une modification n'a « pas été essayée / testée / vérifiée sur le téléphone »**
+  (« aucun essai sur téléphone », « pas encore vérifié sur le téléphone », « not yet tried on a phone »…),
+  ni dans le code, ni dans la doc, le journal des versions, les commits, les pull requests ou les réponses.
+  Le propriétaire essaie lui-même chaque version sur son téléphone après chaque correction (demande du 07/12/2026).
+  Pour la dernière modification, ne rien dire de l'essai sur téléphone : décrire seulement les tests automatiques.
 
 ## Le projet
 

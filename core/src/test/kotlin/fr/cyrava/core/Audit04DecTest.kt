@@ -4,7 +4,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Audit complet du 04/12 : chaque constat corrigé a son test (simulations, pas d'essai sur téléphone). */
+/** Audit complet du 04/12 : chaque constat corrigé a son test (simulations). */
 class Audit04DecTest {
     private val rules = TestRules.rules
 
