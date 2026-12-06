@@ -5,6 +5,7 @@ import android.accessibilityservice.GestureDescription
 import android.graphics.Path
 import android.graphics.Rect
 import android.os.Build
+import android.os.SystemClock
 import android.util.Log
 import android.view.accessibility.AccessibilityNodeInfo
 import fr.cyrava.core.ActionExecutionStats
@@ -254,16 +255,17 @@ class ActionExecutor(
         if (windowAbstain(capture.screen.packageName, op.container, info)) return ScrollOutcome.BLOCKED
         if (!info.refresh()) return ScrollOutcome.BLOCKED
         val initialGeometry = scrollGeometry(info) ?: return ScrollOutcome.BLOCKED
-        val accepted = info.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
-        if (accepted) {
-            delay(SCROLL_SETTLE_MS)
-            val afterNative = if (info.refresh()) scrollGeometry(info) else null
-            if (afterNative != null && afterNative != initialGeometry) return ScrollOutcome.MOVED
-            // Pages web : le défilement est animé et l'arbre se met à jour en retard. Une seconde mesure
-            // évite de prendre une liste qui bouge pour une liste bloquée (21/11 au soir).
-            delay(SCROLL_LATE_MS)
-            val late = if (info.refresh()) scrollGeometry(info) else null
-            if (late != null && late != initialGeometry) return ScrollOutcome.MOVED
+        val pkg = capture.screen.packageName
+        // Vitesse (essais du 06/12, Opera : 34 s de défilement sur 48 s). Dans beaucoup de pages web,
+        // Android « accepte » le défilement natif sans que rien ne bouge : chaque défilement perdait
+        // alors deux attentes et deux mesures avant le geste. Quand le natif n'a rien fait dans cette
+        // appli il y a peu, on passe directement au geste. Si le geste ne fait rien non plus, le natif
+        // est quand même réessayé avant de conclure (voir plus bas) : rien n'est jamais déclaré bloqué
+        // ou fini sans avoir tenté les deux.
+        val nativeFirst = !nativeScrollIneffective(pkg)
+        if (nativeFirst) {
+            if (nativeScrollMoved(info, initialGeometry)) return ScrollOutcome.MOVED
+            markNativeScrollIneffective(pkg)
         }
 
         // Repli par geste, mesuré lui aussi (certaines WebView refusent l'action native).
@@ -279,6 +281,13 @@ class ActionExecutor(
             return ScrollOutcome.BLOCKED
         }
         if (afterSwipe != initialGeometry) return ScrollOutcome.MOVED
+        // Le geste n'a rien fait alors que le natif avait été sauté : on lui redonne sa chance.
+        if (!nativeFirst) {
+            if (nativeScrollMoved(info, initialGeometry)) {
+                nativeIneffectiveUntil.remove(pkg)
+                return ScrollOutcome.MOVED
+            }
+        }
         // Rien n'a bougé : fin de liste seulement si Android ne propose plus de défiler vers le bas.
         return if (!canScrollForward(info)) {
             ScrollOutcome.AT_END
@@ -286,6 +295,33 @@ class ActionExecutor(
             blocked.add("défilement exécuté ou accepté, mais aucune progression mesurable")
             ScrollOutcome.BLOCKED
         }
+    }
+
+    /** Défilement natif, mesuré : vrai seulement si le contenu a réellement bougé. */
+    private suspend fun nativeScrollMoved(info: AccessibilityNodeInfo, initialGeometry: List<String>): Boolean {
+        if (!info.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)) return false
+        delay(SCROLL_SETTLE_MS)
+        val afterNative = if (info.refresh()) scrollGeometry(info) else null
+        if (afterNative != null && afterNative != initialGeometry) return true
+        // Pages web : le défilement est animé et l'arbre se met à jour en retard. Une seconde mesure
+        // évite de prendre une liste qui bouge pour une liste bloquée (21/11 au soir).
+        delay(SCROLL_LATE_MS)
+        val late = if (info.refresh()) scrollGeometry(info) else null
+        return late != null && late != initialGeometry
+    }
+
+    /** Applis où le défilement natif vient de ne rien faire, avec l'heure jusqu'à laquelle on le saute. */
+    private val nativeIneffectiveUntil = HashMap<String, Long>()
+
+    private fun nativeScrollIneffective(pkg: String): Boolean {
+        val until = nativeIneffectiveUntil[pkg] ?: return false
+        if (SystemClock.elapsedRealtime() < until) return true
+        nativeIneffectiveUntil.remove(pkg)
+        return false
+    }
+
+    private fun markNativeScrollIneffective(pkg: String) {
+        nativeIneffectiveUntil[pkg] = SystemClock.elapsedRealtime() + NATIVE_SKIP_MS
     }
 
     private fun canScrollForward(info: AccessibilityNodeInfo): Boolean =
@@ -479,6 +515,8 @@ class ActionExecutor(
         const val SCROLL_SETTLE_MS = 180L
         /** Seconde mesure, pour les listes web dont l'arbre se met à jour en retard. */
         const val SCROLL_LATE_MS = 250L
+        /** Durée pendant laquelle le défilement natif est sauté dans une appli où il n'a rien fait (06/12). */
+        const val NATIVE_SKIP_MS = 60_000L
         const val MAX_LIVE_NODES = 200
         /** Nœuds relus pour mesurer un défilement (voir [scrollGeometry]). */
         const val MAX_SCROLL_NODES = 40
