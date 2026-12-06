@@ -53,7 +53,7 @@ jobs:
             echo "::error::Secret(s) de signature manquant(s) :$missing"
             exit 1
           fi
-          KEYSTORE="$RUNNER_TEMP/refusbot-dev.p12"
+          KEYSTORE="$RUNNER_TEMP/cyrava-dev.p12"
           printf '%s' "$DEV_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
           chmod 600 "$KEYSTORE"
           if ! keytool -list -storetype PKCS12 -keystore "$KEYSTORE" \
@@ -82,8 +82,8 @@ jobs:
 
       - name: Tests, lint et APK signé de développement
         env:
-          REFUSBOT_PUBLICATION: "true"
-          RELEASE_KEYSTORE_PATH: ${{ runner.temp }}/refusbot-dev.p12
+          CYRAVA_PUBLICATION: "true"
+          RELEASE_KEYSTORE_PATH: ${{ runner.temp }}/cyrava-dev.p12
           RELEASE_KEYSTORE_PASSWORD: ${{ secrets.DEV_KEYSTORE_PASSWORD }}
           RELEASE_KEY_ALIAS: ${{ secrets.DEV_KEY_ALIAS }}
           RELEASE_KEY_PASSWORD: ${{ secrets.DEV_KEY_PASSWORD }}
@@ -91,13 +91,13 @@ jobs:
 
       - name: Vérifier les permissions et la signature
         env:
-          RELEASE_KEYSTORE_PATH: ${{ runner.temp }}/refusbot-dev.p12
+          RELEASE_KEYSTORE_PATH: ${{ runner.temp }}/cyrava-dev.p12
           RELEASE_KEYSTORE_PASSWORD: ${{ secrets.DEV_KEYSTORE_PASSWORD }}
           RELEASE_KEY_ALIAS: ${{ secrets.DEV_KEY_ALIAS }}
         run: |
           set -euo pipefail
           mkdir -p dist
-          APK="dist/RefusBot-${VERSION_NAME}.apk"
+          APK="dist/CYRAVA-${VERSION_NAME}.apk"
           cp app/build/outputs/apk/release/app-release.apk "$APK"
           BT="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
           "$BT/aapt2" dump permissions "$APK" | tee "$RUNNER_TEMP/permissions.txt"
@@ -114,7 +114,7 @@ jobs:
           fi
           APK_SHA256="$(sha256sum "$APK" | cut -d' ' -f1)"
           {
-            echo "### RefusBot ${VERSION_NAME} — APK signé de développement"
+            echo "### CYRAVA ${VERSION_NAME} — APK signé de développement"
             echo "- Signature vérifiée : certificat correspondant au keystore de développement."
             echo "- SHA-256 APK : $APK_SHA256"
             echo "- Aucune permission INTERNET."
@@ -124,7 +124,7 @@ jobs:
       - name: Déposer l'APK comme artefact privé de workflow
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: RefusBot-APK-developpement
+          name: CYRAVA-APK-developpement
           path: dist/*.apk
           archive: false
           if-no-files-found: error

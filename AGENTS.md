@@ -1,7 +1,7 @@
 # AGENTS.md — consignes de travail sur le projet
 
 Ce fichier est la référence partagée ; `CLAUDE.md` y renvoie. Lire aussi `ARCHIVE.md` avant toute intervention Git.
-Le projet : **CYRAVA** (identifiant de l'appli `fr.cyrava` ; paquets du code Kotlin `fr.refusbot`), appli Android qui refuse les fenêtres de cookies dans les applis choisies.
+Le projet : **CYRAVA** (identifiant de l'appli et paquets du code Kotlin : `fr.cyrava`), appli Android qui refuse les fenêtres de cookies dans les applis choisies.
 
 ## Règles non négociables
 

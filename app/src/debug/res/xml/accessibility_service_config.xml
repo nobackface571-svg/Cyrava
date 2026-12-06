@@ -18,4 +18,4 @@
     android:description="@string/accessibility_service_description"
     android:notificationTimeout="100"
     android:packageNames="fr.cyrava.aucune.appli"
-    android:settingsActivity="fr.refusbot.MainActivity" />
+    android:settingsActivity="fr.cyrava.MainActivity" />

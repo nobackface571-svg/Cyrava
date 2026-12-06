@@ -88,7 +88,7 @@ A future register may distinguish, for each category, `ALLOWED`, `REJECTED` or `
 - Only tick the apps you need: the service can read the screen of monitored apps.
 - Read a diagnostic file before sharing it: it contains the text of the captured pop-up.
 - Some online games forbid accessibility services (anti-cheat): pause CYRAVA or set these games to "Observe only".
-- The app has been checked on an emulator, on simulated pop-ups and during tries on a real phone (Samsung Galaxy S23 FE, Android 16, 22–23/11/2026 — see `docs/essais-reels.md`, in French); every site and every CMP version remain different: keep an eye on the history during the first few days.
+- The app has been checked on an emulator, on simulated pop-ups and during tries on a real phone (Samsung Galaxy S23 FE, Android 16, on 16, 22, 27 and 28/11/2026 — see `docs/essais-reels.md`, in French); every site and every CMP version remain different: keep an eye on the history during the first few days.
 
 ## Reporting a security issue
 

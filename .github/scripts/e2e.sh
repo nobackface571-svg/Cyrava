@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Test de bout en bout sur émulateur : RefusBot + vraie fenêtre Google UMP SDK et CMP génériques.
+# Test de bout en bout sur émulateur : CYRAVA + vraie fenêtre Google UMP SDK et CMP génériques.
 # Le scénario UMP provient du SDK Google officiel, jamais d'un HTML qui l'imite.
 #
 # 1. APK RELEASE : installation, lancement, absence de permission INTERNET.
@@ -7,9 +7,8 @@
 set -uo pipefail
 
 PKG=fr.cyrava
-# Identifiant de l'appli (fr.cyrava) et paquet des classes Kotlin (fr.refusbot) sont différents.
-CLS=fr.refusbot
-DEMO=fr.refusbot.demo
+CLS=fr.cyrava
+DEMO=fr.cyrava.demo
 OUT=e2e-out
 mkdir -p "$OUT"
 # Copie de toute la sortie dans l'artefact (conservée même si l'étape est interrompue).
@@ -116,8 +115,8 @@ context() {
   a shell dumpsys window | grep -E "mCurrentFocus|mFocusedApp" | head -2
   echo "--- textes visibles (uiautomator) :"
   texts | head -15
-  echo "--- journal RefusBot :"
-  a logcat -d -s RefusBot:* | tail -15
+  echo "--- journal CYRAVA :"
+  a logcat -d -s CYRAVA:* | tail -15
 }
 demo() { a shell am force-stop $DEMO; sleep 2; a shell am start -W -n $DEMO/.DemoActivity --es scenario "$1" >/dev/null; }
 
@@ -163,21 +162,21 @@ a install -r -g app/build/outputs/apk/debug/app-debug.apk
 a shell cmd locale set-app-locales $PKG --locales fr-FR >/dev/null 2>&1 || true  # textes vérifiés en français
 a install -r demo/build/outputs/apk/debug/demo-debug.apk
 a logcat -c
-SERVICE="$PKG/$CLS.service.RefusBotAccessibilityService"
+SERVICE="$PKG/$CLS.service.CyravaAccessibilityService"
 bound=1
 for attempt in 1 2 3 4; do
   a shell settings put secure enabled_accessibility_services "$SERVICE"
   a shell settings put secure accessibility_enabled 1
   sleep 8
-  if a shell dumpsys accessibility | grep -A2 "Bound services" | grep -q "RefusBot"; then bound=0; break; fi
+  if a shell dumpsys accessibility | grep -A2 "Bound services" | grep -q "CYRAVA"; then bound=0; break; fi
   echo "service pas encore lié (essai $attempt) : désactivation / réactivation"
   a shell settings put secure enabled_accessibility_services ""
   sleep 3
 done
 if [ $bound -ne 0 ]; then
   a shell settings get secure enabled_accessibility_services
-  a shell dumpsys accessibility | grep -iE "Bound services|Enabled services|Crashed|refusbot" | head -10
-  a logcat -d | grep -iE "refusbot|AccessibilityManagerService" | tail -20
+  a shell dumpsys accessibility | grep -iE "Bound services|Enabled services|Crashed|cyrava" | head -10
+  a logcat -d | grep -iE "cyrava|AccessibilityManagerService" | tail -20
 fi
 check "service d'accessibilité activé et lié" $bound
 
@@ -204,7 +203,7 @@ sleep 2
 tap_match 'text="Applications"'
 sleep 4
 # Sans clavier : on fait défiler la liste jusqu'à l'appli de démonstration.
-scroll_tap 'text="fr.refusbot.demo"' 30
+scroll_tap 'text="fr.cyrava.demo"' 30
 check "appli de démonstration trouvée dans l'onglet Applications" $?
 sleep 2
 shot 3-applications
@@ -214,7 +213,7 @@ texts > "$OUT/accueil-apres-selection.txt"
 grep -q "1 appli surveillée" "$OUT/accueil-apres-selection.txt"; check "appli de démonstration cochée (1 appli surveillée)" $?
 
 log "4. Capture diagnostic (tuile « Capturer l'écran ») : état des cases dans la WebView"
-# Page sans bouton connu : RefusBot (actif) ne fait rien, mais la WebView publie son arbre.
+# Page sans bouton connu : CYRAVA (actif) ne fait rien, mais la WebView publie son arbre.
 TILE="$PKG/$CLS.tile.CaptureTileService"
 demo inspection
 sleep 6
@@ -253,8 +252,8 @@ html = [r for r in rows if 'text="Consentement"' in r or 'text="Intérêt légit
 hidden = bool(html) and all("checkable=False" in r for r in html)
 open(sys.argv[1] + ".etat", "w").write("1" if hidden else "0")
 # Contenu réellement vérifié : bonne appli, arbre non vide, cases de la page présentes, aucun champ de saisie lu.
-assert d.get("format") == "refusbot-diagnostic-1", d.get("format")
-assert d.get("package") == "fr.refusbot.demo", d.get("package")
+assert d.get("format") == "cyrava-diagnostic-1", d.get("format")
+assert d.get("package") == "fr.cyrava.demo", d.get("package")
 assert d.get("trigger") == "tuile", d.get("trigger")
 assert d.get("nodeCount", 0) >= 5 and d["root"].get("children"), "arbre vide"
 assert html, "cases « Consentement » / « Intérêt légitime » absentes de la capture"
@@ -330,8 +329,8 @@ T=$(texts)
 echo "$T" | grep -E "EN ATTENTE|RESULTAT"
 shot 7-accepte
 echo "$T" | grep -q "EN ATTENTE aucun clic" && ! echo "$T" | grep -q "RESULTAT"
-check "aucun refus possible : RefusBot n'a rien cliqué" $?
-a shell dumpsys notification --noredact | grep -E "android.title=|android.text=" | grep -iE "refusbot|consentement" | head -6
+check "aucun refus possible : CYRAVA n'a rien cliqué" $?
+a shell dumpsys notification --noredact | grep -E "android.title=|android.text=" | grep -iE "cyrava|consentement" | head -6
 a shell run-as $PKG ls files/diagnostics | tee "$OUT/diagnostics.txt"
 [ "$(wc -l < "$OUT/diagnostics.txt")" -ge 2 ]; check "diagnostic automatique enregistré après l'échec" $?
 
@@ -358,13 +357,13 @@ sleep 2
 if timeout 30 adb root >/dev/null 2>&1 && timeout 60 adb wait-for-device; then
   sleep 3
   PID=$(a shell pidof $PKG | tr -d '\r')
-  echo "processus RefusBot : $PID"
+  echo "processus CYRAVA : $PID"
   [ -n "$PID" ] && a shell kill -9 "$PID"
   rebound=1
   for attempt in 1 2 3 4 5 6; do
     sleep 5
     NEW=$(a shell pidof $PKG | tr -d '\r')
-    if [ -n "$NEW" ] && [ "$NEW" != "$PID" ] && a shell dumpsys accessibility | grep -A2 "Bound services" | grep -q "RefusBot"; then
+    if [ -n "$NEW" ] && [ "$NEW" != "$PID" ] && a shell dumpsys accessibility | grep -A2 "Bound services" | grep -q "CYRAVA"; then
       rebound=0
       break
     fi
@@ -377,7 +376,7 @@ if timeout 30 adb root >/dev/null 2>&1 && timeout 60 adb wait-for-device; then
     R=$(result)
     echo "$R"
     [[ "$R" == *"mode=refus-direct"* && "$R" == *"accepte=0"* ]]
-    check "après redémarrage : bandeau refusé sans ouvrir RefusBot" $?
+    check "après redémarrage : bandeau refusé sans ouvrir CYRAVA" $?
     a shell am force-stop $DEMO
     a shell am start -W -n $PKG/$CLS.MainActivity >/dev/null
     sleep 4
@@ -410,8 +409,8 @@ shot 9-arret-urgence
 scroll_texts 3 > "$OUT/accueil-arret.txt"
 grep -q "Protection en pause" "$OUT/accueil-arret.txt"; check "arrêt d'urgence : protection mise en pause" $?
 
-log "Journal Android de RefusBot"
-a logcat -d -s RefusBot:* | tail -100 | tee "$OUT/logcat-refusbot.txt"
+log "Journal Android de CYRAVA"
+a logcat -d -s CYRAVA:* | tail -100 | tee "$OUT/logcat-cyrava.txt"
 a logcat -d -b crash > "$OUT/crash.txt"
 if grep -q "$PKG" "$OUT/crash.txt"; then cat "$OUT/crash.txt"; check "aucun plantage" 1; else check "aucun plantage" 0; fi
 

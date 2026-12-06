@@ -37,7 +37,7 @@ origin is recorded in `rules.json` (`_buttonIds`).
    safety guard applies to the tap; only the buttons of a recognised consent pop-up are
    read; an imported rules file can neither add nor remove identifiers.
 
-Tests: `core/src/test/kotlin/fr/refusbot/core/ButtonIdsSafetyTest.kt`.
+Tests: `core/src/test/kotlin/fr/cyrava/core/ButtonIdsSafetyTest.kt`.
 
 ## Updating
 ```

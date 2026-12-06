@@ -88,7 +88,7 @@ Un futur registre pourra distinguer, pour chaque catégorie, `AUTORISÉ`, `REFUS
 - Ne cochez que les applis utiles : le service peut lire l'écran des applis surveillées.
 - Relisez un fichier de diagnostic avant de le partager : il contient le texte de la fenêtre capturée.
 - Certains jeux en ligne interdisent les services d'accessibilité (anti-triche) : mettez CYRAVA en pause ou passez ces jeux en « Observation seule ».
-- L'appli a été vérifiée sur émulateur, sur des fenêtres simulées et lors d'essais sur un vrai téléphone (Samsung Galaxy S23 FE, Android 16, 22–23/11/2026 — voir `docs/essais-reels.md`) ; chaque site et chaque version de CMP restent différents : surveillez l'historique les premiers jours.
+- L'appli a été vérifiée sur émulateur, sur des fenêtres simulées et lors d'essais sur un vrai téléphone (Samsung Galaxy S23 FE, Android 16, les 16, 22, 27 et 28/11/2026 — voir `docs/essais-reels.md`) ; chaque site et chaque version de CMP restent différents : surveillez l'historique les premiers jours.
 
 ## Signaler un problème de sécurité
 

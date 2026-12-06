@@ -23,7 +23,7 @@ val ciVersionName = providers.environmentVariable("VERSION_NAME").orNull ?: "$ba
 //   variables (compilation locale, émulateur GitHub), la clé « debug » générée par Android sur la
 //   machine est utilisée. Une clé de test ne prouve pas qui a compilé l'APK ; la version porte
 //   toujours un suffixe (« 1.1.0-dev.42 », « 1.1.0-local »).
-// - PUBLICATION (numéro de version « x.y.z » ou REFUSBOT_PUBLICATION=true) : la clé personnelle
+// - PUBLICATION (numéro de version « x.y.z » ou CYRAVA_PUBLICATION=true) : la clé personnelle
 //   est OBLIGATOIRE et complète, sinon la compilation échoue. Jamais de Release signée avec la clé
 //   de test, jamais de repli silencieux d'une clé vers l'autre.
 val releaseKeystorePath = providers.environmentVariable("RELEASE_KEYSTORE_PATH").orNull
@@ -55,7 +55,7 @@ fun certificateSha256(keystore: File, password: String, alias: String): String? 
     return null
 }
 
-val isPublication = providers.environmentVariable("REFUSBOT_PUBLICATION").orNull == "true" ||
+val isPublication = providers.environmentVariable("CYRAVA_PUBLICATION").orNull == "true" ||
     Regex("""\d+\.\d+\.\d+""").matches(ciVersionName)
 val missingReleaseSettings = listOfNotNull(
     "RELEASE_KEYSTORE_PATH (fichier de clé)".takeIf { releaseKeystorePath.isNullOrBlank() || !file(releaseKeystorePath).isFile },
@@ -95,7 +95,7 @@ if (!isPublication && devSuffixes.none { ciVersionName.contains(it) }) {
 }
 
 android {
-    namespace = "fr.refusbot"
+    namespace = "fr.cyrava"
     compileSdk {
         version = release(37) {
             minorApiLevel = 0
@@ -103,7 +103,7 @@ android {
     }
 
     defaultConfig {
-        // Identifiant public de l'appli (21/11) ; le code garde ses paquets Kotlin `fr.refusbot`.
+        // Identifiant public de l'appli ; le code utilise le même nom de paquet (`fr.cyrava`) depuis le 04/12.
         applicationId = "fr.cyrava"
         minSdk = 26
         targetSdk = 37

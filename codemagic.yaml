@@ -1,5 +1,5 @@
 workflows:
-  refusbot_android_ci:
+  cyrava_android_ci:
     name: CYRAVA - tests et APK de verification
     max_build_duration: 120
     instance_type: mac_mini_m2
@@ -76,7 +76,7 @@ workflows:
   # Signature avec la cle PERSONNELLE du proprietaire. Aucun declencheur automatique : a lancer a la main
   # depuis Codemagic. Prerequis : une cle nommee « refusbot_dev » dans Codemagic (Teams > Code signing
   # identities > Android keystores). Aucun secret n'est ecrit dans ce fichier.
-  refusbot_signe_perso:
+  cyrava_signe_perso:
     name: CYRAVA - APK signe avec ma cle (manuel)
     max_build_duration: 60
     instance_type: mac_mini_m2
@@ -86,7 +86,7 @@ workflows:
       android_signing:
         - refusbot_dev
       vars:
-        REFUSBOT_PUBLICATION: "true"
+        CYRAVA_PUBLICATION: "true"
 
     scripts:
       - name: Preparer la cle et le numero de version
@@ -106,6 +106,16 @@ workflows:
             echo "RELEASE_KEY_ALIAS=$CM_KEY_ALIAS"
             echo "RELEASE_KEY_PASSWORD=$CM_KEY_PASSWORD"
           } >> "$CM_ENV"
+
+      # Audit du 04/12 (n° 4) : jamais de version signee depuis une autre branche que main, ni sans tests.
+      - name: Verifier la branche (main uniquement) et lancer les tests
+        script: |
+          set -euo pipefail
+          if [ "${CM_BRANCH:-}" != "main" ]; then
+            echo "ERREUR : une version signee ne se compile que depuis la branche main (branche actuelle : ${CM_BRANCH:-inconnue})."
+            exit 1
+          fi
+          ./gradlew --no-daemon --warning-mode all test --stacktrace
 
       - name: Compiler l'APK final signe avec la cle personnelle
         script: |

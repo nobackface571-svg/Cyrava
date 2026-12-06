@@ -22,10 +22,10 @@
 C'est la règle n° 1 du projet, et elle ne dépend d'aucun réglage :
 
 - **Dans tous les profils** (Prudent, Strict, Observation), CYRAVA ne clique jamais sur une acceptation, un achat ou un abonnement.
-- **Chaque clic passe par un garde-fou** ([`SafetyGuard.kt`](core/src/main/kotlin/fr/refusbot/core/SafetyGuard.kt)), vérifié deux fois : au moment de la décision, puis juste avant l'action. Tout bouton ou interrupteur dont le texte contient *accepter, accept, agree, autoriser, allow, consentir, s'abonner, acheter…* est bloqué, sauf s'il correspond **exactement** à une formule de refus connue (« Continuer sans accepter », « Je n'accepte pas »…).
+- **Chaque clic passe par un garde-fou** ([`SafetyGuard.kt`](core/src/main/kotlin/fr/cyrava/core/SafetyGuard.kt)), vérifié deux fois : au moment de la décision, puis juste avant l'action. Tout bouton ou interrupteur dont le texte contient *accepter, accept, agree, autoriser, allow, consentir, s'abonner, acheter…* est bloqué, sauf s'il correspond **exactement** à une formule de refus connue (« Continuer sans accepter », « Je n'accepte pas »…).
 - **En cas de doute, CYRAVA ne fait rien** : la fenêtre reste ouverte et vous décidez.
-- **Un fichier de règles importé ne peut pas contourner le garde-fou** : il est refusé s'il contient le moindre mot d'acceptation ([`RulesValidator.kt`](core/src/main/kotlin/fr/refusbot/core/RulesValidator.kt)).
-- **Des tests automatiques le vérifient à chaque modification du code** (`SafetyGuardTest`, `SafetyRegressionTest`, `ButtonIdsSafetyTest`…, dans [`core/src/test`](core/src/test/kotlin/fr/refusbot/core)).
+- **Un fichier de règles importé ne peut pas contourner le garde-fou** : il est refusé s'il contient le moindre mot d'acceptation ([`RulesValidator.kt`](core/src/main/kotlin/fr/cyrava/core/RulesValidator.kt)).
+- **Des tests automatiques le vérifient à chaque modification du code** (`SafetyGuardTest`, `SafetyRegressionTest`, `ButtonIdsSafetyTest`…, dans [`core/src/test`](core/src/test/kotlin/fr/cyrava/core)).
 
 Une seule exception, volontaire et fixée dans le code : « Autoriser la sélection », uniquement quand **tous** les interrupteurs ont été vus refusés (le bouton enregistre alors votre refus).
 
@@ -256,7 +256,7 @@ Scénarios de fenêtres simulées pour vérifier le moteur de décision sur le t
 4. le navigateur n'est pas Samsung Internet ;
 5. sinon, faites une capture dans le centre de diagnostic : la formulation de cette fenêtre est sans doute inconnue.
 
-**En désinstallant, je vois encore `fr.refusbot`.** C'est l'ancienne bêta 1 (identifiant `fr.refusbot`), restée installée à côté de la nouvelle (`fr.cyrava`) : pour Android, ce sont deux applis différentes. Désinstallez celle qui affiche `fr.refusbot`. Les dossiers du code source s'appellent encore `fr.refusbot`, mais cela ne se voit nulle part sur le téléphone.
+**En désinstallant, je vois encore `fr.cyrava`.** C'est l'ancienne bêta 1 (identifiant `fr.cyrava`), restée installée à côté de la nouvelle (`fr.cyrava`) : pour Android, ce sont deux applis différentes. Désinstallez celle qui affiche `fr.cyrava`. Les dossiers du code source s'appellent encore `fr.cyrava`, mais cela ne se voit nulle part sur le téléphone.
 
 **« Refus partiel », est-ce grave ?** Le refus a été enregistré mais tout n'a pas pu être vérifié. Le motif est dans l'historique. Pour l'éviter, laissez « Ne pas valider dans le doute » activé : vous finirez alors vous-même les rares fenêtres douteuses.
 
@@ -291,7 +291,7 @@ app/src/main/assets/cmp-catalog.json  Catalogue des plateformes (contrôlé par 
 demo/   Appli de test : vrai SDK Google UMP + fenêtres CMP génériques dans une WebView.
 ```
 
-- Identifiant de l'appli : `fr.cyrava` (depuis la bêta 2). Les paquets du code Kotlin restent `fr.refusbot` (`namespace` Gradle), ce qui ne change rien pour les utilisateurs.
+- Identifiant de l'appli et paquets du code Kotlin : `fr.cyrava` (paquets du code renommés depuis `fr.refusbot` le 04/12).
 - Tests : `./gradlew test` — vérification complète : `./gradlew test :app:lintRelease :app:assembleRelease`.
 - Compilation et tests, lancés à la main : `codemagic.yaml`. Test sur émulateur : `.github/workflows/e2e.yml` et `.github/scripts/e2e.sh`.
 - Voir aussi [ARCHITECTURE.md](ARCHITECTURE.md), [CONTRIBUTING.fr.md](CONTRIBUTING.fr.md), [SECURITY.fr.md](SECURITY.fr.md) et [CHANGELOG.md](CHANGELOG.md).
