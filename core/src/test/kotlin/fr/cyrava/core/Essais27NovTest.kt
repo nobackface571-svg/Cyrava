@@ -18,7 +18,7 @@ import org.junit.Test
  * 5. France Télévisions (Opera) : choix en boutons « Non | Oui » inconnus ;
  * 6. Opera (12 h 00) : « vérifié » annoncé sur une fenêtre trop longue pour être lue en entier.
  * Les fichiers de diagnostic n'étaient pas joints à cette session : fenêtres reconstituées d'après l'analyse
- * des diagnostics faite le 27/11. Tout est simulé (aucun essai sur téléphone ici).
+ * des diagnostics faite le 27/11. Tout est simulé dans ce test.
  */
 class Essais27NovTest {
     private val rules = TestRules.rules

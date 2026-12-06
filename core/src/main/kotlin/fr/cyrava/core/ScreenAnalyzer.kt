@@ -123,6 +123,13 @@ class ScreenAnalysis(
     /** Un bouton « Tout refuser » sûr existe dans la fenêtre, mais hors de l'écran : défiler d'abord. */
     val offscreenRefusal: Boolean = false,
     /**
+     * Fenêtre Google « Avant d'accéder à Google » (Firefox, 07/12) : AUCUN bouton n'est à l'écran au départ ;
+     * « Tout refuser » est plus bas, dans la zone défilante de la fenêtre. Un « Tout refuser » sûr (identifiant
+     * documenté ou formule d'au moins deux mots), sous l'écran mais DANS une zone défilante visible de la
+     * fenêtre, suffit alors à reconnaître la fenêtre : CYRAVA défile jusqu'à lui avant tout clic.
+     */
+    val reachableRefusal: Boolean = false,
+    /**
      * Le panneau de consentement a été lu en entier, même si la capture de l'écran a été arrêtée
      * ailleurs (Firefox expose toute la page : 5 000 éléments d'article avant la fenêtre, 20/11).
      */
@@ -177,7 +184,7 @@ class ScreenAnalysis(
     val pageWideChoice: Boolean = false,
 ) {
     /** Un libellé de commande visible, y compris ACCEPT (reconnu mais jamais actionné). */
-    val hasKnownButton: Boolean get() = buttons.any {
+    val hasKnownButton: Boolean get() = reachableRefusal || buttons.any {
         it.labelNode.isVisibleToUser && it.labelNode.isEnabled && !it.labelNode.bounds.isEmpty
     }
 
@@ -199,7 +206,7 @@ class ScreenAnalysis(
             if (pageWide) hints.any { it.startsWith("id:") } || pageWideChoice else
             buttons.any {
                 it.kind in SESSION_START_KINDS && it.labelNode.isVisibleToUser && it.labelNode.isEnabled && !it.labelNode.bounds.isEmpty
-            } || toggleStates.isNotEmpty() || hints.any { it.startsWith("id:") }
+            } || reachableRefusal || toggleStates.isNotEmpty() || hints.any { it.startsWith("id:") }
             )
 
     /** Niveau de certitude : seules les fenêtres « certaines » sont traitées en mode prudent. */
@@ -645,6 +652,26 @@ class ScreenAnalyzer(private val rules: Rules, private val guard: SafetyGuard = 
                     match(label, rules.refuse)?.let { TextNormalizer.wordCount(it) >= 2 } == true
             }
         }
+        // Google « Avant d'accéder à Google » (Firefox, 07/12) : aucun bouton à l'écran au départ, « Tout refuser »
+        // est plus bas dans la zone défilante INTERNE de la fenêtre. Seulement un refus fort (« Tout refuser »,
+        // formule d'au moins deux mots), sous l'écran, dans une zone défilante visible qui n'est pas la page
+        // entière (WebView) : un bouton plus bas dans un article ne compte jamais. Il sert à repérer la fenêtre,
+        // jamais à cliquer : il faudra d'abord défiler jusqu'à lui.
+        fun reachableRefusalNode(n: UiNode): Boolean {
+            if (n.isVisibleToUser || n.bounds.isEmpty || !n.isEnabled || n in browserUi) return false
+            if (n.isPassword || n.isEditable || n.isAccessibilityDataSensitive || n.insideProtectedSubtree || isToggle(n)) return false
+            if (!n.isClickable && n.ancestors().take(3).none { it.isClickable && it.isEnabled }) return false
+            val strong = allCanonTexts[n].orEmpty().any { label ->
+                match(label, rules.globalReject) != null ||
+                    match(label, rules.refuse)?.let { TextNormalizer.wordCount(it) >= 2 } == true
+            }
+            if (!strong) return false
+            return n.ancestors().any { anc ->
+                anc.isScrollable && anc.isEnabled && visible(anc) &&
+                    !anc.className.contains("WebView", ignoreCase = true) &&
+                    SCROLL_EXCLUDED.none { anc.className.contains(it, ignoreCase = true) }
+            }
+        }
         val evidence = allNodes.filter { localHints(it).isNotEmpty() || localAction(it) }
         val candidateRoots = LinkedHashSet<UiNode>()
         evidence.forEach { node ->
@@ -658,11 +685,12 @@ class ScreenAnalyzer(private val rules: Rules, private val guard: SafetyGuard = 
         )
         // Deux passes : d'abord un panneau avec un vrai bouton ; à défaut seulement (page de préférences
         // défilée où le bouton n'est pas à l'écran), un panneau dont les contrôles sont des interrupteurs.
-        fun pickPanel(togglesCount: Boolean): PanelCandidate? = candidateRoots.mapNotNull { candidate ->
+        fun pickPanel(togglesCount: Boolean, reachable: Boolean = false): PanelCandidate? = candidateRoots.mapNotNull { candidate ->
             val subtree = candidate.walk().toList()
             // Interrupteurs et sections dépliables : contrôles d'une page de préférences (accordéons).
             val visibleToggles = subtree.filter { visible(it) && it.isEnabled && (isToggle(it) || isRadioRefuse(it) || it.isExpandable) }
-            val actionNodes = subtree.filter(::localAction)
+            val actionNodes = subtree.filter(::localAction) +
+                (if (reachable) subtree.filter(::reachableRefusalNode) else emptyList())
             // Les indices viennent du texte de la fenêtre, pas du libellé du bouton lui-même : un lien
             // de pied de page « Paramètres des cookies » ne doit pas, seul, former une bannière.
             // Seul l'identifiant technique d'une CMP (« id: ») reste un indice valable sur un bouton.
@@ -731,6 +759,7 @@ class ScreenAnalyzer(private val rules: Rules, private val guard: SafetyGuard = 
             }
         }
         val panel = pickPanel(togglesCount = false) ?: pickPanel(togglesCount = true)
+            ?: pickPanel(togglesCount = false, reachable = true)
         // Diagnostics du 22/11 (Didomi dans Opera, Commanders Act) : le panneau retenu était la liste
         // des choix, et le bouton « Enregistrer… » du pied de la fenêtre restait dehors : « bouton de
         // validation introuvable ». Si le panneau n'a aucune validation, il est élargi au plus proche
@@ -1078,6 +1107,15 @@ class ScreenAnalyzer(private val rules: Rules, private val guard: SafetyGuard = 
             .filter { (_, containedButtons) -> containedButtons > 0 }
             .maxWithOrNull(compareBy<Pair<UiNode, Int>> { it.second }.thenByDescending { it.first.bounds.area })
             ?.first
+        // Google (07/12) : « Tout refuser » sûr sous l'écran, dans la zone défilante visible de la fenêtre.
+        val reachableRefusal = offscreenRefusal && searchScrollTarget != null && buttons.any { b ->
+            (b.kind == ButtonKind.REFUSE || b.kind == ButtonKind.GLOBAL_REJECT) &&
+                b.target == null && b.blocked == null && b.hiddenTarget == null &&
+                !b.labelNode.isVisibleToUser && b.labelNode.isEnabled && !b.labelNode.bounds.isEmpty &&
+                (b.phrase.startsWith("id:") || TextNormalizer.wordCount(b.phrase) >= 2) &&
+                b.labelNode.isDescendantOf(searchScrollTarget) &&
+                guard.checkNode(b.labelNode) is SafetyGuard.Verdict.Allowed
+        }
         // Un bouton écrasé (hauteur nulle) ne peut pas être amené à l'écran : ni recherche, ni « afficher ».
         val offscreenConfirm = buttons.any { b ->
             b.kind == ButtonKind.CONFIRM && b.blocked == null && !b.labelNode.isVisibleToUser && b.labelNode.isEnabled &&
@@ -1111,10 +1149,10 @@ class ScreenAnalyzer(private val rules: Rules, private val guard: SafetyGuard = 
         }
         // Une simple validation (« Enregistrer », « Save ») ne suffit pas : une page de réglages de compte
         // qui parle de cookies en a une, et CYRAVA y aurait décoché des cases (relecture sécurité du 27/11).
-        val pageWideChoice = pageWide && buttons.any {
+        val pageWideChoice = pageWide && (reachableRefusal || buttons.any {
             it.kind in PAGE_START_KINDS && it.labelNode.isVisibleToUser && it.labelNode.isEnabled &&
                 !it.labelNode.bounds.isEmpty && realControl(it.labelNode)
-        }
+        })
 
         val light = (buttons.map { "${it.kind}:${it.label}" }.sorted() + hints.sorted()).hashCode()
 
@@ -1163,6 +1201,7 @@ class ScreenAnalyzer(private val rules: Rules, private val guard: SafetyGuard = 
             structureSignature = structure,
             unknownToggleSignatures = unknownSignatures,
             offscreenRefusal = offscreenRefusal,
+            reachableRefusal = reachableRefusal,
             scopeComplete = scopedRoot != null && scopedRoot.walk().none { it.childrenOmitted },
             keptOnToggles = keptOnSignatures,
             invertedOffToggles = invertedOffSignatures,
