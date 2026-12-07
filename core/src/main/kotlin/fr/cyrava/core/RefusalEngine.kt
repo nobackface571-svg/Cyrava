@@ -700,6 +700,19 @@ class RefusalEngine(
             }
         }
 
+        // Discussion n° 14 (07/12, Thèmes de Xiaomi, formulaire Google UMP) : les interrupteurs de la page web
+        // sont là, mais AUCUN n'indique encore s'il est activé. Rejoué avec la capture faite quelques secondes
+        // plus tard (états publiés), le moteur décoche les 8 « intérêt légitime » et valide ; avec les états
+        // pas encore publiés, il défilait aussitôt et finissait en « défilement impossible » ou en
+        // « 26 interrupteur(s) impossibles à lire ». On relit donc l'écran quelques fois avant d'agir.
+        // Seulement une attente : rien n'est cliqué, et un interrupteur d'état inconnu n'est toujours jamais touché.
+        if (s.closingClicks == 0 && s.stateWaitMs < STATE_WAIT_MAX_MS && statesNotYetPublished(a)) {
+            s.stateWaitMs += STATE_WAIT_STEP_MS
+            // Une relecture n'est pas un blocage : la session ne doit pas s'arrêter pour « plus rien ne bougeait ».
+            s.lastProgressAt = now
+            return Step.Wait(STATE_WAIT_STEP_MS)
+        }
+
         // Un défilement bloqué signifie que des fournisseurs peuvent rester invisibles.
         // Ne jamais valider ni annoncer un refus complet dans ce cas.
         // Refus global déjà cliqué après un défilement impossible : on vérifie seulement que la fenêtre se ferme.
@@ -1242,6 +1255,18 @@ class RefusalEngine(
         // au fur et à mesure. Au moins 90 % d'entre elles (Galaxy Defense : la ligne juste sous l'écran garde sa taille).
         if (requireCollapsedRows && hidden.count { it.bounds.height <= 0 } * 10 < hiddenRows * 9) return false
         return hiddenRows > 0 && toggles.size == a.toggleStates.size
+    }
+
+    /**
+     * Page web dont TOUS les interrupteurs (au moins deux) sont d'état inconnu : signe d'une page qui ne les a
+     * pas encore mis à jour (voir [STATE_WAIT_MAX_MS]). Un seul interrupteur inconnu parmi d'autres lisibles
+     * n'est pas un retard de la page : pas d'attente dans ce cas.
+     */
+    private fun statesNotYetPublished(a: ScreenAnalysis): Boolean {
+        if (a.toggleStates.size < 2 || a.unknownStateToggles < a.toggleStates.size) return false
+        val panel = a.panelRoot ?: a.root
+        return panel.ancestors().any { it.className.contains("WebView", ignoreCase = true) } ||
+            panel.walk().any { it.className.contains("WebView", ignoreCase = true) }
     }
 
     /** Refus complet : reste-t-il quelque chose à faire dans les préférences avant d'enregistrer ? */
@@ -1921,6 +1946,8 @@ class RefusalEngine(
         var scrollEnded = false
         var scrolls = 0
         var navigationBlocked = false
+        /** Temps déjà passé à attendre que la page publie l'état de ses interrupteurs (voir [STATE_WAIT_MAX_MS]). */
+        var stateWaitMs = 0L
         var controlsRecognized = 0
         var captureTruncated = false
         var actionAttempts = 0
@@ -2013,6 +2040,13 @@ class RefusalEngine(
         const val MAX_TOGGLES_PER_STEP = 80
         /** Sans aucun changement à l'écran pendant ce temps, la session s'arrête. */
         const val STALL_MS = 12_000L
+        /**
+         * Discussion n° 14 (07/12, Thèmes de Xiaomi, Google UMP) : la page affiche ses interrupteurs avant
+         * d'indiquer s'ils sont activés. Temps maximal accordé par session pour relire l'écran, par pas de
+         * [STATE_WAIT_STEP_MS], avant de les traiter comme d'état inconnu.
+         */
+        const val STATE_WAIT_MAX_MS = 5_000L
+        const val STATE_WAIT_STEP_MS = 300L
         const val MIN_SWIPE_PANEL_HEIGHT = 300
         const val MIN_SWIPE_PANEL_WIDTH = 200
 
