@@ -1,6 +1,18 @@
 package fr.cyrava.core
 
 /**
+ * Motifs d'un refus direct (« Tout refuser » du site) pris au premier écran au lieu des préférences (07/12).
+ * Ils remplacent, dans l'historique, le motif général « bouton de refus cliqué et fenêtre fermée ».
+ */
+const val DIRECT_SETTING_OFF = "refus direct : réglage « Refus complet » désactivé"
+const val DIRECT_BROWSER_UNKNOWN = "refus direct : type de fenêtre inconnu dans un navigateur, préférences non ouvertes par prudence"
+const val DIRECT_PREFS_UNUSABLE = "refus direct : préférences de cette fenêtre jugées inutilisables peu avant"
+const val DIRECT_APP_UNUSABLE = "refus direct : préférences de cette appli jugées inutilisables peu avant"
+/** Suite du motif : le refus direct reste non vérifiable. */
+const val DIRECT_UNVERIFIED_SUFFIX = " ; l'appli ne permet pas de vérifier l'enregistrement"
+const val DIRECT_NOTHING_TO_UNTICK = "refus direct : aucun bouton de préférences ni réglage à décocher trouvé"
+
+/**
  * Écran à traiter : la fenêtre active d'une appli surveillée.
  *
  * Lecture partielle (22/11 au soir) : pendant une longue liste, le service peut ne relire que la
@@ -239,15 +251,19 @@ class RefusalEngine(
     fun adoptCooldowns(previous: RefusalEngine) {
         cooldowns.putAll(previous.cooldowns)
         shortCooldowns.putAll(previous.shortCooldowns)
-        unusablePreferences.addAll(previous.unusablePreferences)
-        unusablePreferenceApps.addAll(previous.unusablePreferenceApps)
+        unusablePreferences.putAll(previous.unusablePreferences)
+        unusablePreferenceApps.putAll(previous.unusablePreferenceApps)
     }
 
     /**
-     * Plateformes dont les préférences se sont montrées inutilisables (aucun réglage lisible) en refus
-     * complet, depuis le démarrage du service : leur « Tout refuser » n'est plus mis en attente.
+     * Fenêtres dont les préférences se sont montrées inutilisables (aucun réglage lisible) en refus
+     * complet : leur « Tout refuser » n'est plus mis en attente, pendant [PREFS_MEMORY_MS].
+     * Clé : appli + plateforme + fenêtre (son contenu dans un navigateur, ses boutons et indices ailleurs :
+     * [prefsKey]). Avant le 07/12, la clé était la plateforme seule et durait jusqu'au redémarrage du service : un seul site Didomi sans réglage
+     * lisible faisait passer TOUTES les fenêtres Didomi en refus direct, intérêt légitime jamais décoché.
+     * Valeur : heure de fin.
      */
-    private val unusablePreferences = HashSet<String>()
+    private val unusablePreferences = HashMap<String, Long>()
 
     /**
      * Applis dont les préférences se sont montrées NÉFASTES sur une plateforme inconnue (la fenêtre
@@ -256,7 +272,16 @@ class RefusalEngine(
      * options d'une fenêtre inconnue peut faire perdre la fenêtre (Opera, 21/11), donc leur refus
      * direct reste immédiat comme avant.
      */
-    private val unusablePreferenceApps = HashSet<String>()
+    private val unusablePreferenceApps = HashMap<String, Long>()
+
+    private fun prefsKey(s: Session) = "${s.packageName}|${s.platform}|${s.firstLightFingerprint}"
+
+    /** Préférences de CETTE fenêtre jugées inutilisables il y a moins de [PREFS_MEMORY_MS]. */
+    private fun prefsUnusable(s: Session): Boolean = (unusablePreferences[prefsKey(s)] ?: Long.MIN_VALUE) > clock()
+
+    /** Préférences de cette appli jugées néfastes (fenêtre perdue) il y a moins de [APP_PREFS_MEMORY_MS]. */
+    private fun appPrefsUnusable(packageName: String): Boolean =
+        (unusablePreferenceApps[packageName] ?: Long.MIN_VALUE) > clock()
 
     private fun coolingDown(packageName: String, a: ScreenAnalysis, now: Long): Boolean {
         val cd = cooldowns[packageName]
@@ -826,7 +851,7 @@ class RefusalEngine(
                 // ne plus mettre le « Tout refuser » de CETTE APPLI en attente des préférences (jusqu'au
                 // redémarrage du service) : le refus direct sera utilisé dès la prochaine fenêtre.
                 if (s.optionsOpened && s.platform == PLATFORM_UNKNOWN && !BrowserPolicy.isBrowser(s.packageName)) {
-                    unusablePreferenceApps.add(s.packageName)
+                    unusablePreferenceApps[s.packageName] = clock() + APP_PREFS_MEMORY_MS
                 }
                 finish(s, a, false, "la fenêtre s'est fermée sans validation", diagnostic = true, interrupted = true)
             }
@@ -883,11 +908,11 @@ class RefusalEngine(
         // les préférences. Si elles sont illisibles, le « Tout refuser » de la page des préférences sert de
         // repli (OneTrust : identifiant ot-pc-refuse-all-handler, ajouté le 21/11 au soir).
         val preferencesFirst = a.platform == PLATFORM_UNKNOWN && !BrowserPolicy.isBrowser(s.packageName) &&
-            s.packageName !in unusablePreferenceApps
+            !appPrefsUnusable(s.packageName)
         val preferencesInPlace = s.optionsOpened || a.platform != PLATFORM_UNKNOWN || preferencesFirst
         // Préférences déjà jugées inutilisables : sur cette plateforme (depuis le démarrage du service), ou
         // dans cette session après un retour à la première page (Consentmanager dans Firefox, 22/11).
-        val preferencesUsable = !s.leftPreferences && s.platform !in unusablePreferences
+        val preferencesUsable = !s.leftPreferences && !prefsUnusable(s)
         val deferDirect = workLeft && preferencesInPlace && preferencesUsable
         if (deferDirect && globalRefusal != null && !s.optionsOpened) s.deferredRefusalSeen = true
         // Préférences ouvertes par CYRAVA (BFM, 27/11 à 12 h 04) : leur « Tout refuser » fermait la fenêtre
@@ -909,6 +934,17 @@ class RefusalEngine(
             pick(s, a, ButtonKind.REFUSE) { it.isMaster } ?: pick(s, a, ButtonKind.REFUSE) { it.phrase != "non" || s.optionsOpened }
         }
         (strongRefusal ?: weakRefusal)?.let { b ->
+            // Pourquoi « Tout refuser » plutôt que les préférences (07/12) : écrit dans l'historique pour qu'on
+            // voie quel cas revient. Seulement pour un refus pris au premier écran, sans préférences ouvertes.
+            if (s.method == null && !s.optionsOpened && b !== confirmRefusal && !closingOnly) {
+                s.directNote = when {
+                    !completeRefusal -> DIRECT_SETTING_OFF
+                    !workLeft -> DIRECT_NOTHING_TO_UNTICK
+                    a.platform == PLATFORM_UNKNOWN && !BrowserPolicy.isBrowser(s.packageName) && appPrefsUnusable(s.packageName) -> DIRECT_APP_UNUSABLE
+                    !preferencesInPlace -> DIRECT_BROWSER_UNKNOWN
+                    else -> DIRECT_PREFS_UNUSABLE
+                }
+            }
             if (s.method == null) s.method = RefusalMethod.DIRECT
             return click(s, a, b, closing = true, "refus : « ${b.phrase} »")
         }
@@ -916,6 +952,8 @@ class RefusalEngine(
         // b. Ouverture des options (premier niveau uniquement).
         if (!s.optionsOpened && !closingOnly) {
             pick(s, a, ButtonKind.OPTIONS)?.let { b ->
+                // Un « Refuser » touché avant sans fermer la fenêtre : la suite passe par les préférences.
+                s.directNote = null
                 s.optionsOpened = true
                 s.method = RefusalMethod.OPTIONS
                 s.newPage()
@@ -1149,7 +1187,7 @@ class RefusalEngine(
                 // redémarrage du service) : le « Tout refuser » du site sera utilisé directement.
                 if (completeRefusal && s.platform != PLATFORM_UNKNOWN && s.platform != PLATFORM_GENERIC_TCF &&
                     a.categoryTabs.isEmpty()
-                ) unusablePreferences.add(s.platform)
+                ) unusablePreferences[prefsKey(s)] = clock() + PREFS_MEMORY_MS
                 return fallbackOr("aucun contrôle de préférence accessible reconnu ; validation bloquée par prudence")
             }
             s.method = s.method ?: RefusalMethod.OPTIONS
@@ -1206,6 +1244,8 @@ class RefusalEngine(
         // Dernier recours : options non encore ouvertes.
         if (!closingOnly) {
             pick(s, a, ButtonKind.OPTIONS)?.let { b ->
+                // Un « Refuser » touché avant sans fermer la fenêtre : la suite passe par les préférences.
+                s.directNote = null
                 s.optionsOpened = true
                 s.method = RefusalMethod.OPTIONS
                 s.newPage()
@@ -1693,7 +1733,7 @@ class RefusalEngine(
         // affichage de la même fenêtre. La disparition courante reste terminée normalement.
         val retryWithDirectRefusal = interrupted && s.optionsOpened &&
             s.platform == PLATFORM_UNKNOWN && !BrowserPolicy.isBrowser(s.packageName) &&
-            s.packageName in unusablePreferenceApps
+            appPrefsUnusable(s.packageName)
         // Toutes les fenêtres vues pendant la session (bandeau, préférences…) : sinon la page affichée
         // à la fin, différente du bandeau, relançait aussitôt une nouvelle session.
         if (retryWithDirectRefusal) {
@@ -1702,6 +1742,8 @@ class RefusalEngine(
             // Audit approfondi du 04/12 (F3) : délais expirés retirés, la mémoire ne grossit pas sans fin.
             val nowForCleanup = clock()
             cooldowns.entries.removeIf { it.value.first <= nowForCleanup }
+            unusablePreferences.entries.removeIf { it.value <= nowForCleanup }
+            unusablePreferenceApps.entries.removeIf { it.value <= nowForCleanup }
             shortCooldowns.entries.removeIf { it.value.first <= nowForCleanup }
             cooldowns[s.packageName] = (clock() + pause) to if (anyWindow) setOf(ANY_WINDOW) else s.seenKeys.toSet()
         }
@@ -1812,7 +1854,8 @@ class RefusalEngine(
         } else if (status == OutcomeStatus.OPTIONS_SUCCESS && reason == null && s.seenToggles.isEmpty()) {
             "choix global « Bloquer » vu sélectionné ; aucun interrupteur dans la fenêtre"
         } else if (status == OutcomeStatus.UNVERIFIED && reason == null) {
-            "bouton de refus cliqué et fenêtre fermée ; l'appli ne permet pas de vérifier l'enregistrement"
+            s.directNote?.let { "$it$DIRECT_UNVERIFIED_SUFFIX" }
+                ?: "bouton de refus cliqué et fenêtre fermée ; l'appli ne permet pas de vérifier l'enregistrement"
         } else {
             reason
         }
@@ -1946,6 +1989,8 @@ class RefusalEngine(
         var scrollEnded = false
         var scrolls = 0
         var navigationBlocked = false
+        /** Raison d'un refus direct pris au premier écran malgré le refus complet (voir [DIRECT_SETTING_OFF]…). */
+        var directNote: String? = null
         /** Temps déjà passé à attendre que la page publie l'état de ses interrupteurs (voir [STATE_WAIT_MAX_MS]). */
         var stateWaitMs = 0L
         var controlsRecognized = 0
@@ -2047,6 +2092,10 @@ class RefusalEngine(
          */
         const val STATE_WAIT_MAX_MS = 5_000L
         const val STATE_WAIT_STEP_MS = 300L
+        /** Durée pendant laquelle les préférences d'une fenêtre restent jugées inutilisables (07/12). */
+        const val PREFS_MEMORY_MS = 10 * 60_000L
+        /** Idem pour une appli dont la fenêtre s'est perdue à l'ouverture des options (07/12). */
+        const val APP_PREFS_MEMORY_MS = 30 * 60_000L
         const val MIN_SWIPE_PANEL_HEIGHT = 300
         const val MIN_SWIPE_PANEL_WIDTH = 200
 
