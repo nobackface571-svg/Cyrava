@@ -15,6 +15,7 @@ import fr.cyrava.core.Limits
 import fr.cyrava.core.Op
 import fr.cyrava.core.Rules
 import fr.cyrava.core.SafetyGuard
+import fr.cyrava.core.ScrollSettle
 import fr.cyrava.core.TargetCheck
 import fr.cyrava.core.UiNode
 import kotlinx.coroutines.delay
@@ -264,28 +265,34 @@ class ActionExecutor(
         // ou fini sans avoir tenté les deux.
         val nativeFirst = !nativeScrollIneffective(pkg)
         if (nativeFirst) {
-            if (nativeScrollMoved(info, initialGeometry)) return ScrollOutcome.MOVED
-            markNativeScrollIneffective(pkg)
+            when (nativeScroll(info, initialGeometry)) {
+                NativeScroll.MOVED -> return ScrollOutcome.MOVED
+                NativeScroll.MOVED_THEN_UNREADABLE -> return movedThenUnreadable()
+                NativeScroll.NOT_MOVED -> markNativeScrollIneffective(pkg)
+            }
         }
 
         // Repli par geste, mesuré lui aussi (certaines WebView refusent l'action native).
         if (!swipe(op.container.bounds, capture.screen.packageName, op.container, info)) return ScrollOutcome.BLOCKED
-        delay(SCROLL_SETTLE_MS)
-        var afterSwipe = if (info.refresh()) scrollGeometry(info) else null
-        if (afterSwipe == initialGeometry) {
-            delay(SCROLL_LATE_MS)
-            afterSwipe = if (info.refresh()) scrollGeometry(info) else null
+        // Le balayage se termine doigt immobile (pas d'élan) : une liste posée peut être reconnue tôt,
+        // mais seulement si cet arrêt du doigt a bien eu lieu.
+        when (settle(info, initialGeometry, earlySettle = lastSwipeHeld).result) {
+            ScrollSettle.Verdict.SETTLED, ScrollSettle.Verdict.MOVED -> return ScrollOutcome.MOVED
+            ScrollSettle.Verdict.UNREADABLE -> {
+                blocked.add("défilement impossible à mesurer")
+                return ScrollOutcome.BLOCKED
+            }
+            ScrollSettle.Verdict.UNCHANGED, null -> Unit
         }
-        if (afterSwipe == null) {
-            blocked.add("défilement impossible à mesurer")
-            return ScrollOutcome.BLOCKED
-        }
-        if (afterSwipe != initialGeometry) return ScrollOutcome.MOVED
         // Le geste n'a rien fait alors que le natif avait été sauté : on lui redonne sa chance.
         if (!nativeFirst) {
-            if (nativeScrollMoved(info, initialGeometry)) {
-                nativeIneffectiveUntil.remove(pkg)
-                return ScrollOutcome.MOVED
+            when (nativeScroll(info, initialGeometry)) {
+                NativeScroll.MOVED -> {
+                    nativeIneffectiveUntil.remove(pkg)
+                    return ScrollOutcome.MOVED
+                }
+                NativeScroll.MOVED_THEN_UNREADABLE -> return movedThenUnreadable()
+                NativeScroll.NOT_MOVED -> Unit
             }
         }
         // Rien n'a bougé : fin de liste seulement si Android ne propose plus de défiler vers le bas.
@@ -297,18 +304,45 @@ class ActionExecutor(
         }
     }
 
-    /** Défilement natif, mesuré : vrai seulement si le contenu a réellement bougé. */
-    private suspend fun nativeScrollMoved(info: AccessibilityNodeInfo, initialGeometry: List<String>): Boolean {
-        if (!info.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)) return false
-        delay(SCROLL_SETTLE_MS)
-        val afterNative = if (info.refresh()) scrollGeometry(info) else null
-        if (afterNative != null && afterNative != initialGeometry) return true
-        // Pages web : le défilement est animé et l'arbre se met à jour en retard. Une seconde mesure
-        // évite de prendre une liste qui bouge pour une liste bloquée (21/11 au soir).
-        delay(SCROLL_LATE_MS)
-        val late = if (info.refresh()) scrollGeometry(info) else null
-        return late != null && late != initialGeometry
+    /** Vrai si le dernier balayage s'est bien terminé doigt immobile (voir [swipe]). */
+    private var lastSwipeHeld = false
+
+    private enum class NativeScroll { MOVED, NOT_MOVED, MOVED_THEN_UNREADABLE }
+
+    /**
+     * Défilement natif, mesuré : MOVED seulement si le contenu a réellement bougé. Pages web : le
+     * défilement est animé et l'arbre se met à jour en retard (21/11 au soir) : jamais de « liste
+     * posée » reconnue avant 180 ms ici, et un relevé commencé à 430 ms conclut, comme avant.
+     */
+    private suspend fun nativeScroll(info: AccessibilityNodeInfo, initialGeometry: List<String>): NativeScroll {
+        if (!info.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)) return NativeScroll.NOT_MOVED
+        val watch = settle(info, initialGeometry, earlySettle = false)
+        return when (watch.result) {
+            ScrollSettle.Verdict.SETTLED, ScrollSettle.Verdict.MOVED -> NativeScroll.MOVED
+            // Déplacement vu, puis plus rien de lisible : surtout pas de second défilement par-dessus
+            // (la liste avancerait deux fois et sauterait des lignes jamais lues).
+            ScrollSettle.Verdict.UNREADABLE -> if (watch.sawMovement) NativeScroll.MOVED_THEN_UNREADABLE else NativeScroll.NOT_MOVED
+            ScrollSettle.Verdict.UNCHANGED, null -> NativeScroll.NOT_MOVED
+        }
     }
+
+    private fun movedThenUnreadable(): ScrollOutcome {
+        blocked.add("défilement mesuré, puis position illisible")
+        return ScrollOutcome.BLOCKED
+    }
+
+    /**
+     * Relève la position de la liste à intervalles courts jusqu'à un verdict ([ScrollSettle.watch]),
+     * au lieu de 180 puis 250 ms d'attente fixe à chaque défilement (07/12, discussion n° 14).
+     */
+    private suspend fun settle(info: AccessibilityNodeInfo, initialGeometry: List<String>, earlySettle: Boolean): ScrollSettle =
+        ScrollSettle.watch(
+            initial = initialGeometry,
+            earlySettle = earlySettle,
+            clock = { SystemClock.elapsedRealtime() },
+            sleep = { delay(it) },
+            measure = { if (info.refresh()) scrollGeometry(info) else null },
+        )
 
     /** Applis où le défilement natif vient de ne rien faire, avec l'heure jusqu'à laquelle on le saute. */
     private val nativeIneffectiveUntil = HashMap<String, Long>()
@@ -401,6 +435,7 @@ class ActionExecutor(
         expectedWindow: UiNode,
         info: AccessibilityNodeInfo?,
     ): Boolean {
+        lastSwipeHeld = false
         if (windowAbstain(packageName, expectedWindow, info)) return false
         if (area.isEmpty || area.height < 50) return false
         val x = area.centerX.toFloat()
@@ -418,7 +453,8 @@ class ActionExecutor(
             Log.w(TAG, "Fin de balayage refusée", e)
             null
         }
-        if (hold != null) dispatch(hold)
+        // Doigt immobile bien fait : la liste n'a pas d'élan (sinon, pas de « liste posée » reconnue tôt).
+        lastSwipeHeld = hold != null && dispatch(hold)
         // Le défilement a eu lieu ; son effet réel est mesuré ensuite (géométrie ou nouvelle capture).
         return true
     }
@@ -512,9 +548,6 @@ class ActionExecutor(
         const val SWIPE_MS = 280L
         /** Doigt immobile en fin de balayage, pour que la liste s'arrête net (pas d'élan). */
         const val SWIPE_HOLD_MS = 120L
-        const val SCROLL_SETTLE_MS = 180L
-        /** Seconde mesure, pour les listes web dont l'arbre se met à jour en retard. */
-        const val SCROLL_LATE_MS = 250L
         /** Durée pendant laquelle le défilement natif est sauté dans une appli où il n'a rien fait (06/12). */
         const val NATIVE_SKIP_MS = 60_000L
         const val MAX_LIVE_NODES = 200
