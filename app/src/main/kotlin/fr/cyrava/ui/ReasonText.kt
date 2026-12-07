@@ -65,6 +65,8 @@ private fun reasonRes(id: String): Int? = when (id) {
     "radio_unknown_checked" -> R.string.reason_radio_unknown_checked
     "radio_unsafe" -> R.string.reason_radio_unsafe
     "doubtful_hold" -> R.string.reason_doubtful_hold
+    "doubtful_hold_detail" -> R.string.reason_doubtful_hold_detail
+    "unknown_hold" -> R.string.reason_unknown_hold
     "unknown_state_block" -> R.string.reason_unknown_state_block
     "no_pref_controls" -> R.string.reason_no_pref_controls
     "confirm_greyed" -> R.string.reason_confirm_greyed
@@ -130,7 +132,7 @@ fun adviceRes(e: fr.cyrava.data.LogEntry): Int? {
         "prudent", "prudent_truncated", "new_interface_prudent" -> R.string.advice_prudent
         "closed_no_confirm", "window_left", "left_truncated" -> R.string.advice_closed
         "user_pause", "emergency_stop", "rules_changed", "service_interrupted", "service_stopped" -> null
-        "long_list_hold", "doubtful_hold", "unexplored_hold", "confirm_greyed" -> R.string.advice_finish_by_hand
+        "long_list_hold", "doubtful_hold", "doubtful_hold_detail", "unknown_hold", "unexplored_hold", "confirm_greyed" -> R.string.advice_finish_by_hand
         else -> when (e.status) {
             fr.cyrava.core.OutcomeStatus.PARTIAL -> R.string.advice_partial
             fr.cyrava.core.OutcomeStatus.IMPOSSIBLE,

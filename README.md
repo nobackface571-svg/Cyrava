@@ -135,6 +135,17 @@ One UI readily stops background services:
 
 If Home says the service is switched on but stopped, turn the accessibility service off and on again.
 
+### Xiaomi, Redmi, POCO (HyperOS or MIUI)
+
+HyperOS also stops the accessibility service (Home says **"Service stopped"** and the history shows **"accessibility service stopped by Android"**). A tester fixed it this way (GitHub discussion #14); menu names may vary slightly between versions:
+
+1. In CYRAVA (Home tab, Battery card), tap **Don't optimise CYRAVA** and accept.
+2. **Settings › Apps › Manage apps › CYRAVA**:
+   - **Autostart**: on;
+   - **Battery saver**: **No restrictions**.
+3. In the recent apps screen, long-press the CYRAVA card and tap the **lock** so it is not closed when you clear recent apps.
+4. If Home still says **"Service stopped"**, turn the accessibility service off and on again.
+
 ## 5. Choose the apps to monitor
 
 1. **Apps** tab: find the app, game or browser, then turn on its switch.

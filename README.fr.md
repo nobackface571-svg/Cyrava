@@ -135,6 +135,17 @@ One UI arrête volontiers les services en arrière-plan :
 
 Si l'accueil affiche **« Service arrêté »**, désactivez puis réactivez le service d'accessibilité.
 
+### Xiaomi, Redmi, POCO (HyperOS ou MIUI)
+
+HyperOS arrête lui aussi le service d'accessibilité (l'accueil affiche **« Service arrêté »** et l'historique **« service d'accessibilité arrêté par Android »**). Un testeur a réglé le problème ainsi (discussion GitHub n° 14) ; les noms des menus peuvent varier un peu selon la version :
+
+1. Dans CYRAVA (onglet Accueil, carte Batterie), touchez **Ne pas optimiser CYRAVA** et acceptez.
+2. **Paramètres › Applications › Gérer les applications › CYRAVA** :
+   - **Démarrage automatique** : activé ;
+   - **Économiseur de batterie** : **Aucune restriction**.
+3. Dans l'écran des applis récentes, appuyez longuement sur la carte de CYRAVA et touchez le **cadenas** pour qu'elle ne soit pas fermée au nettoyage.
+4. Si l'accueil affiche encore **« Service arrêté »**, désactivez puis réactivez le service d'accessibilité.
+
 ## 5. Choisir les applis à surveiller
 
 1. Onglet **Applications** : cherchez l'appli, le jeu ou le navigateur, puis activez son interrupteur.

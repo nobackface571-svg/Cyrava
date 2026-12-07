@@ -536,6 +536,8 @@
     <string name="reason_radio_unknown_checked">a selected radio choice is not a recognised rejection; saving blocked</string>
     <string name="reason_radio_unsafe">unsafe radio choices: %1$s “Block” not selected, %2$s “Allow” still selected, %3$s unknown state(s); saving blocked</string>
     <string name="reason_doubtful_hold">%1$s switch(es) impossible to read or turn off: saving left to you</string>
+    <string name="reason_doubtful_hold_detail">%1$s switch(es) impossible to read or turn off (%2$s with unreadable state, %3$s still on, %4$s out of reach, %5$s not re-read): saving left to you</string>
+    <string name="reason_unknown_hold">%1$s switch(es) do not report whether they are on; CYRAVA does not touch them: saving left to you</string>
     <string name="reason_unknown_state_block">state of %1$s switch(es) not reported; saving blocked as a precaution</string>
     <string name="reason_no_pref_controls">no accessible preference control recognised; saving blocked as a precaution</string>
     <string name="reason_confirm_greyed">save button greyed out by the site: a choice is left to make by hand</string>

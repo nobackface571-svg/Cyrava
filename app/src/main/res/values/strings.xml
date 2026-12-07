@@ -541,6 +541,8 @@
     <string name="reason_radio_unknown_checked">un choix radio coché n\'est pas un refus reconnu ; validation bloquée</string>
     <string name="reason_radio_unsafe">choix radio non sûrs : %1$s « Bloquer » non sélectionné(s), %2$s « Autoriser » encore sélectionné(s), %3$s état(s) inconnu(s) ; validation bloquée</string>
     <string name="reason_doubtful_hold">%1$s interrupteur(s) impossibles à lire ou à désactiver : validation laissée à l\'utilisateur</string>
+    <string name="reason_doubtful_hold_detail">%1$s interrupteur(s) impossibles à lire ou à désactiver (%2$s d\'état illisible, %3$s restés activés, %4$s hors d\'atteinte, %5$s non relus) : validation laissée à l\'utilisateur</string>
+    <string name="reason_unknown_hold">%1$s interrupteur(s) n\'indiquent pas s\'ils sont activés ; CYRAVA n\'y touche pas : validation laissée à l\'utilisateur</string>
     <string name="reason_unknown_state_block">état de %1$s interrupteur(s) non communiqué ; validation bloquée par prudence</string>
     <string name="reason_no_pref_controls">aucun contrôle de préférence accessible reconnu ; validation bloquée par prudence</string>
     <string name="reason_confirm_greyed">bouton de validation grisé par le site : un choix reste à faire à la main</string>

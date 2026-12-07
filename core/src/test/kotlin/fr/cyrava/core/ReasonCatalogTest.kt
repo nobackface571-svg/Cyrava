@@ -49,6 +49,11 @@ class ReasonCatalogTest {
         assertEquals("unexplored_hold", k.id)
         assertEquals("vendors_not_opened", k.nested?.id)
         assertEquals("doubtful_hold", id("3 interrupteur(s) impossibles à lire ou à désactiver : validation laissée à l'utilisateur"))
+        assertEquals("unknown_hold", id("3 interrupteur(s) n'indiquent pas s'ils sont activés ; CYRAVA n'y touche pas : validation laissée à l'utilisateur"))
+        assertEquals(
+            "doubtful_hold_detail",
+            id("3 interrupteur(s) impossibles à lire ou à désactiver (1 d'état illisible, 1 restés activés, 1 hors d'atteinte, 0 non relus) : validation laissée à l'utilisateur"),
+        )
         assertEquals("long_list_hold", id("liste trop longue : un choix encore accepté est visible ; validation laissée à l'utilisateur"))
         // Un début inconnu n'est jamais « deviné » : le texte d'origine reste affiché.
         assertNull(ReasonCatalog.parse("quelque chose d'inconnu : validation laissée à l'utilisateur"))
