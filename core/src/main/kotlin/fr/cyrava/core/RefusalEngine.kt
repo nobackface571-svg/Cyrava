@@ -1117,7 +1117,7 @@ class RefusalEngine(
                         if (s.invertedOff.isNotEmpty() && doubtful.all { it in s.invertedOff }) {
                             "${s.invertedOff.size} option(s) d'opposition (« Ne pas vendre », « Je m'oppose »…) à activer à la main : validation laissée à l'utilisateur"
                         } else {
-                            "${doubtful.size} interrupteur(s) impossibles à lire ou à désactiver : validation laissée à l'utilisateur"
+                            doubtfulHoldReason(doubtful, s.unknownToggleSignatures, s.stillChecked, s.blockedToggles, s.toggleAttempts.keys)
                         },
                         handedOver = true,
                     )

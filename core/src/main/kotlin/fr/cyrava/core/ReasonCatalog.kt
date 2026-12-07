@@ -46,6 +46,11 @@ object ReasonCatalog {
             "radio_unsafe",
             """choix radio non sûrs : $N « Bloquer » non sélectionné\(s\), $N « Autoriser » encore sélectionné\(s\), $N état\(s\) inconnu\(s\) ; validation bloquée""",
         ),
+        Rule("unknown_hold", """$N interrupteur\(s\) n'indiquent pas s'ils sont activés ; CYRAVA n'y touche pas : validation laissée à l'utilisateur"""),
+        Rule(
+            "doubtful_hold_detail",
+            """$N interrupteur\(s\) impossibles à lire ou à désactiver \($N d'état illisible, $N restés activés, $N hors d'atteinte, $N non relus\) : validation laissée à l'utilisateur""",
+        ),
         Rule("doubtful_hold", """$N interrupteur\(s\) impossibles à lire ou à désactiver : validation laissée à l'utilisateur"""),
         Rule("unknown_state_block", """état de $N interrupteur\(s\) non communiqué ; validation bloquée par prudence"""),
         Rule("no_pref_controls", "aucun contrôle de préférence accessible reconnu ; validation bloquée par prudence"),
