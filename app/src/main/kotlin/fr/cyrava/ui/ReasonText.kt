@@ -100,6 +100,11 @@ private fun reasonRes(id: String): Int? = when (id) {
     "seen_on_untried" -> R.string.reason_seen_on_untried
     "master_block" -> R.string.reason_master_block
     "unverified_closed" -> R.string.reason_unverified_closed
+    "direct_setting_off" -> R.string.reason_direct_setting_off
+    "direct_browser_unknown" -> R.string.reason_direct_browser_unknown
+    "direct_prefs_unusable" -> R.string.reason_direct_prefs_unusable
+    "direct_app_unusable" -> R.string.reason_direct_app_unusable
+    "direct_nothing_to_untick" -> R.string.reason_direct_nothing_to_untick
     "new_interface_prudent" -> R.string.reason_new_interface_prudent
     "rules_changed" -> R.string.reason_rules_changed
     "emergency_stop" -> R.string.reason_emergency_stop

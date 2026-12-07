@@ -576,6 +576,11 @@
     <string name="reason_seen_on_untried">%1$s interrupteur(s) vu(s) activé(s) sans avoir pu être désactivé(s)</string>
     <string name="reason_master_block">choix global « Bloquer » vu sélectionné ; aucun interrupteur dans la fenêtre</string>
     <string name="reason_unverified_closed">bouton de refus cliqué et fenêtre fermée ; l\'appli ne permet pas de vérifier l\'enregistrement</string>
+    <string name="reason_direct_setting_off">refus direct : réglage « Refus complet » désactivé ; l\'appli ne permet pas de vérifier l\'enregistrement</string>
+    <string name="reason_direct_browser_unknown">refus direct : type de fenêtre inconnu dans un navigateur, préférences non ouvertes par prudence ; l\'appli ne permet pas de vérifier l\'enregistrement</string>
+    <string name="reason_direct_prefs_unusable">refus direct : préférences de cette fenêtre jugées inutilisables peu avant ; l\'appli ne permet pas de vérifier l\'enregistrement</string>
+    <string name="reason_direct_app_unusable">refus direct : préférences de cette appli jugées inutilisables peu avant ; l\'appli ne permet pas de vérifier l\'enregistrement</string>
+    <string name="reason_direct_nothing_to_untick">refus direct : aucun bouton de préférences ni réglage à décocher trouvé ; l\'appli ne permet pas de vérifier l\'enregistrement</string>
     <string name="reason_new_interface_prudent">fenêtre différente de celles déjà refusées dans cette appli : automatisation suspendue (profil Prudent), à vérifier dans l\'onglet Compatibilité</string>
     <string name="reason_rules_changed">règles modifiées pendant le traitement</string>
     <string name="reason_emergency_stop">arrêt d\'urgence demandé</string>

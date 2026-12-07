@@ -571,6 +571,11 @@
     <string name="reason_seen_on_untried">%1$s switch(es) seen on that could not be turned off</string>
     <string name="reason_master_block">global “Block” choice seen selected; no switch in the window</string>
     <string name="reason_unverified_closed">reject button clicked and window closed; the app does not allow checking that it was saved</string>
+    <string name="reason_direct_setting_off">direct rejection: “Full rejection” setting turned off; the app does not allow checking that it was saved</string>
+    <string name="reason_direct_browser_unknown">direct rejection: unknown window type in a browser, preferences not opened to be safe; the app does not allow checking that it was saved</string>
+    <string name="reason_direct_prefs_unusable">direct rejection: this window\'s preferences were found unusable shortly before; the app does not allow checking that it was saved</string>
+    <string name="reason_direct_app_unusable">direct rejection: this app\'s preferences were found unusable shortly before; the app does not allow checking that it was saved</string>
+    <string name="reason_direct_nothing_to_untick">direct rejection: no preferences button or setting to turn off was found; the app does not allow checking that it was saved</string>
     <string name="reason_new_interface_prudent">window different from those already rejected in this app: automation paused (Careful profile), check it in the Compatibility tab</string>
     <string name="reason_rules_changed">rules changed during processing</string>
     <string name="reason_emergency_stop">emergency stop requested</string>

@@ -91,6 +91,11 @@ object ReasonCatalog {
         Rule("unreadable_choices", """$N choix « Refuser » / « Non » cliqué\(s\) dont l'appli ne publie pas l'état"""),
         Rule("seen_on_untried", """$N interrupteur\(s\) vu\(s\) activé\(s\) sans avoir pu être désactivé\(s\)"""),
         Rule("master_block", "choix global « Bloquer » vu sélectionné ; aucun interrupteur dans la fenêtre"),
+        Rule("direct_setting_off", "refus direct : réglage « Refus complet » désactivé ; l'appli ne permet pas de vérifier l'enregistrement"),
+        Rule("direct_browser_unknown", "refus direct : type de fenêtre inconnu dans un navigateur, préférences non ouvertes par prudence ; l'appli ne permet pas de vérifier l'enregistrement"),
+        Rule("direct_prefs_unusable", "refus direct : préférences de cette fenêtre jugées inutilisables peu avant ; l'appli ne permet pas de vérifier l'enregistrement"),
+        Rule("direct_app_unusable", "refus direct : préférences de cette appli jugées inutilisables peu avant ; l'appli ne permet pas de vérifier l'enregistrement"),
+        Rule("direct_nothing_to_untick", "refus direct : aucun bouton de préférences ni réglage à décocher trouvé ; l'appli ne permet pas de vérifier l'enregistrement"),
         Rule("unverified_closed", "bouton de refus cliqué et fenêtre fermée ; l'appli ne permet pas de vérifier l'enregistrement"),
         // Service et historique
         Rule("new_interface_prudent", "fenêtre différente de celles déjà refusées dans cette appli : automatisation suspendue \\(profil Prudent\\), à vérifier dans l'onglet Compatibilité"),
