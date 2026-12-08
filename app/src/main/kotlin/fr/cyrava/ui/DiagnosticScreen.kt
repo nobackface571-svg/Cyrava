@@ -7,6 +7,7 @@ import android.content.Context
 import android.os.Build
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -26,6 +27,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -68,6 +71,15 @@ fun DiagnosticScreen(padding: PaddingValues, onBack: () -> Unit) {
     val status = remember(settings, running, activeRules, countdown) { systemStatusLines(context, res, settings, running, activeRules) }
 
     LaunchedEffect(Unit) { app.diagnostics.refresh() }
+
+    // Animation de mise à jour : une seule fois par version, après une mise à jour, une fois les réglages lus
+    // (sinon le nombre d'applis surveillées serait faux pendant l'animation).
+    val version = remember { SystemStatus.appVersion(context) }
+    var showIntro by rememberSaveable { mutableStateOf(false) }
+    val settingsLoaded = settings != null
+    LaunchedEffect(settingsLoaded) {
+        if (settingsLoaded && UpdateIntro.consume(context, version)) showIntro = true
+    }
     LaunchedEffect(countdown) {
         if (countdown > 0) {
             delay(1_000)
@@ -79,6 +91,7 @@ fun DiagnosticScreen(padding: PaddingValues, onBack: () -> Unit) {
         }
     }
 
+    Box(Modifier.fillMaxSize()) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(
@@ -219,6 +232,29 @@ fun DiagnosticScreen(padding: PaddingValues, onBack: () -> Unit) {
                 onDelete = { app.diagnostics.delete(file) },
             )
         }
+    }
+    if (showIntro) {
+        val introChecks = listOf(
+            IntroCheck(stringResource(R.string.intro_service), ok = running),
+            IntroCheck(
+                stringResource(R.string.intro_rules),
+                ok = true,
+                value = activeRules.rules.version.toString(),
+            ),
+            IntroCheck(
+                stringResource(R.string.intro_apps),
+                ok = (settings?.monitored?.size ?: 0) > 0,
+                value = (settings?.monitored?.size ?: 0).toString(),
+            ),
+            IntroCheck(stringResource(R.string.intro_no_internet), ok = UpdateIntro.hasNoInternet(context)),
+        )
+        UpdateIntroOverlay(
+            version = version,
+            checks = introChecks,
+            onFinished = { showIntro = false },
+            modifier = Modifier.fillMaxSize().padding(padding),
+        )
+    }
     }
 }
 
