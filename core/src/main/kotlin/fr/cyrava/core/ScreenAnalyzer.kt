@@ -180,6 +180,11 @@ class ScreenAnalysis(
      * [canStartSession]).
      */
     val pageWide: Boolean = false,
+    /**
+     * Le bloc qui réunit indices et contrôles couvre presque toute la fenêtre (08/12) : dans une appli,
+     * c'est l'écran lui-même (article, aide, réglages) qui parle de cookies, ou une fenêtre plein écran.
+     */
+    val fullScreenPanel: Boolean = false,
     /** Page entière : un vrai bouton de refus ou d'acceptation y est visible (une validation seule ne suffit pas). */
     val pageWideChoice: Boolean = false,
 ) {
@@ -204,10 +209,16 @@ class ScreenAnalysis(
             // (licence CC BY-SA) ou les boutons « gras / souligné » d'un éditeur ne prouvent rien. Seuls
             // l'identifiant d'une plateforme connue ou un vrai bouton de choix peuvent ouvrir une session.
             if (pageWide) hints.any { it.startsWith("id:") } || pageWideChoice else
-            buttons.any {
-                it.kind in SESSION_START_KINDS && it.labelNode.isVisibleToUser && it.labelNode.isEnabled && !it.labelNode.bounds.isEmpty
-            } || reachableRefusal || toggleStates.isNotEmpty() || hints.any { it.startsWith("id:") }
+            visibleKind(PAGE_START_KINDS) || reachableRefusal || hints.any { it.startsWith("id:") } ||
+                // Interrupteurs ou simple validation (« Enregistrer ») : seulement dans un bloc à part.
+                // Écran entier d'une appli qui parle de cookies (article, aide, réglages : 08/12) : CYRAVA
+                // touchait « Paramètres », décochait « Mode sombre » et faisait défiler la page.
+                (!fullScreenPanel && (visibleKind(SESSION_START_KINDS) || toggleStates.isNotEmpty()))
             )
+
+    private fun visibleKind(kinds: Set<ButtonKind>) = buttons.any {
+        it.kind in kinds && it.labelNode.isVisibleToUser && it.labelNode.isEnabled && !it.labelNode.bounds.isEmpty
+    }
 
     /** Niveau de certitude : seules les fenêtres « certaines » sont traitées en mode prudent. */
     val confidence: Confidence
@@ -1139,6 +1150,18 @@ class ScreenAnalyzer(private val rules: Rules, private val guard: SafetyGuard = 
             val h = minOf(p.bottom, viewport.bottom) - maxOf(p.top, viewport.top)
             w > 0 && h > 0 && w.toLong() * h * 100L >= viewport.area * PAGE_WIDE_PERCENT
         }
+        // Même mesure dans une appli (08/12), sur la fenêtre entière ; aussi dans un écran du navigateur
+        // qui n'est pas une page web (ses propres réglages « Cookies », par exemple). Seulement pour une
+        // fenêtre qui occupe l'écran (coin en haut à gauche) : un dialogue à part n'est pas concerné, même
+        // si son contenu le remplit (relecture sécurité du 08/12).
+        val fullScreenPanel = (!webContentOnly || viewport == null) && scopedRoot != null && root.bounds.area > 0L &&
+            root.bounds.left <= 0 && root.bounds.top <= FULL_SCREEN_MAX_TOP && run {
+            val p = scopedRoot.bounds
+            val r = root.bounds
+            val w = minOf(p.right, r.right) - maxOf(p.left, r.left)
+            val h = minOf(p.bottom, r.bottom) - maxOf(p.top, r.top)
+            w > 0 && h > 0 && w.toLong() * h * 100L >= r.area * PAGE_WIDE_PERCENT
+        }
         // Un vrai bouton : cliquable lui-même ou porté par un élément cliquable proche (3 niveaux) dont
         // le texte reste court. Un fragment de phrase (« … and accept. », « tap OK ») n'en est pas un.
         fun realControl(n: UiNode): Boolean {
@@ -1213,6 +1236,7 @@ class ScreenAnalyzer(private val rules: Rules, private val guard: SafetyGuard = 
             categoryTabs = categoryTabs,
             toggleLabelsBySignature = labelsBySignature,
             pageWide = pageWide,
+            fullScreenPanel = fullScreenPanel,
             pageWideChoice = pageWideChoice,
         )
     }
@@ -1474,6 +1498,8 @@ class ScreenAnalyzer(private val rules: Rules, private val guard: SafetyGuard = 
         const val PANEL_EXTEND_MAX = 6
         /** Part de la page affichée (en %) au-delà de laquelle le panneau est la page elle-même. */
         const val PAGE_WIDE_PERCENT = 80L
+        /** Haut maximal d'une fenêtre « plein écran » (barre d'état comprise), en pixels. */
+        const val FULL_SCREEN_MAX_TOP = 200
         val WEB_TOGGLE_ROLES = setOf("switch", "checkbox")
         val SKIP_LINK_PREFIXES = listOf("aller a ", "aller au ", "go to ", "skip to ", "jump to ")
 

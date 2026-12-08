@@ -68,10 +68,14 @@ class InterrupteursInversesTest {
     private inner class App(val label: String, startOn: Boolean) : FakeApp("com.android.chrome") {
         var on = startOn
         var saved = false
+        // Panneau de préférences d'une plateforme connue (08/12 : un écran entier qui parle de cookies, avec
+        // seulement des interrupteurs et « Enregistrer », n'ouvre plus de session à lui seul).
         override fun build(): SnapshotNode = if (saved) Tree.window(Tree.text("Accueil")) else Tree.window(
-            Tree.text("Vos choix : cookies, partenaires et intérêt légitime de nos fournisseurs"),
-            Tree.group(Tree.text("Intérêt légitime : mesure d'audience"), Tree.switch(label, on).onClick { on = !on }),
-            Tree.button("Enregistrer").onClick { saved = true },
+            Tree.node(viewId = "onetrust-pc-sdk", bounds = Bounds(0, 0, 1080, 2400), children = listOf(
+                Tree.text("Vos choix : cookies, partenaires et intérêt légitime de nos fournisseurs"),
+                Tree.group(Tree.text("Intérêt légitime : mesure d'audience"), Tree.switch(label, on).onClick { on = !on }),
+                Tree.button("Enregistrer").onClick { saved = true },
+            )),
         )
     }
 
