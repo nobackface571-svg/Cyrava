@@ -30,7 +30,7 @@ If you start from a diagnostic file, preferably add a scenario to `CmpScenariosT
 
 ## Changing the interface
 
-- Texts are simple and jargon-free, in French (`res/values`) and English (`res/values-en`).
+- Texts are simple and jargon-free, in the app's 4 languages: French (`res/values`), English (`res/values-en`), Spanish (`res/values-es`) and German (`res/values-de`). Any visible text added or changed must be updated in all 4 files.
 - If a visible text changes, update `.github/scripts/e2e.sh`, which finds elements by their text.
 - No figures or statuses that do not come from real data.
 

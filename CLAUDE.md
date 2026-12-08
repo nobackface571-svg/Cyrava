@@ -53,4 +53,5 @@ Règles du projet et répartition des rôles (Claude uniquement depuis le 20/11/
   à la main par le propriétaire avec sa clé personnelle rangée dans CodeMagic, puis Release créée à la
   main sur GitHub (marche à suivre : README, section 11). Le workflow GitHub « Publication » n'est plus utilisé. Sans clé, seuls des APK de test (« 📱 Application — APK de test (compilation) ») sont produits. Ne jamais
   réintroduire de secret ou de droit d'écriture dans `build.yml` / `e2e.yml`.
+- **Langues de l'appli** : français (`res/values`), anglais (`values-en`), espagnol (`values-es`) et allemand (`values-de`). Tout texte visible ajouté ou modifié doit l'être dans les **4 fichiers** `strings.xml`, et les documents qui citent les langues de l'appli (README, CONTRIBUTING, fiche testeurs, en anglais et en français) doivent rester à jour. La documentation, elle, reste en anglais et en français seulement.
 - Messages de commit en français. Pas de pull request sans demande explicite.
