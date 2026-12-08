@@ -9,7 +9,7 @@
 **CYRAVA refuse automatiquement les fenêtres de consentement cookies / traceurs (RGPD, IAB TCF)** dans les applis, jeux et navigateurs Android que vous choisissez : il clique sur « Tout refuser », ou ouvre les options, **désactive tous les interrupteurs (consentement ET intérêt légitime)** et valide. **Il ne clique jamais sur « Accepter ».**
 
 - Reconnaît 38 plateformes de consentement (Google UMP, Didomi, OneTrust, Sourcepoint, InMobi Choice, Usercentrics, Sirdata, Axeptio, Cookiebot, TrustArc, Consentmanager, iubenda, CookieYes, Commanders Act…) et les fenêtres « TCF » génériques, en 7 langues (français, anglais, allemand, espagnol, italien, portugais, néerlandais).
-- Interface en **français ou en anglais** (Réglages › Langue). Les motifs détaillés du moteur et les fichiers exportés restent en français.
+- Interface en **français, anglais, espagnol ou allemand** (Réglages › Langue). Les motifs détaillés du moteur et les fichiers exportés restent en français.
 - Aucune permission Internet : rien ne sort du téléphone, sauf un fichier que vous partagez vous-même.
 - Ne lit que les applis que vous cochez.
 - Dit ce qu'il a réellement constaté : un refus n'est dit « vérifié » que si les interrupteurs ont été vus désactivés. Un simple clic sur « Tout refuser » suivi de la fermeture de la fenêtre est annoncé comme **« refusé avec le bouton du site, non vérifiable »** : CYRAVA ne peut pas voir ce que l'appli a enregistré.
@@ -252,6 +252,7 @@ Scénarios de fenêtres simulées pour vérifier le moteur de décision sur le t
 - **Sauvegarde des réglages** (Réglages › Sauvegarde) : exporte / restaure profil, notifications, thème et liste des applis surveillées (ni historique ni texte d'écran).
 - **Export de l'historique** (onglet Historique) : **JSON** ou **CSV** (lisible dans un tableur).
 - **Fichiers de règles** (Réglages › Règles de détection) : vous pouvez importer un fichier de règles plus récent. Il est contrôlé avant usage : le garde-fou et la gestion des interrupteurs restent **toujours** ceux de l'appli, aucune formule ajoutée ne peut contenir un mot d'acceptation, et au moindre doute le fichier est refusé. Rien de ce qu'il contient n'est exécuté. Voir [docs/cmp-library/IMPORT_REGLES.md](docs/cmp-library/IMPORT_REGLES.fr.md).
+- **Effacer l'historique et les diagnostics** (Réglages › Données enregistrées) : efface l'historique et tous les fichiers de diagnostic, et garde vos réglages.
 - **Supprimer toutes les données** (Réglages › Données enregistrées) : efface réglages, historique, diagnostics et règles importées.
 
 ## 10. Questions fréquentes et dépannage
