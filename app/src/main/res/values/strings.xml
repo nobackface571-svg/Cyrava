@@ -415,6 +415,12 @@
     <string name="set_backup_restore">Restaurer des réglages</string>
     <string name="set_data">Données enregistrées</string>
     <string name="set_data_note">Tout reste sur ce téléphone : réglages, historique, fichiers de diagnostic, règles importées.</string>
+    <string name="set_traces_clear">Effacer l\'historique et les diagnostics</string>
+    <string name="set_traces_t">Effacer l\'historique et les diagnostics ?</string>
+    <string name="set_traces">Seront supprimés de ce téléphone : tout l\'historique et tous les fichiers de diagnostic. Vos réglages et la liste des applis surveillées sont gardés. Les statistiques et la compatibilité repartiront de zéro. Cette action est définitive.</string>
+    <string name="set_traces_ok">Effacer</string>
+    <string name="set_traces_done_t">Traces effacées</string>
+    <string name="set_traces_done">L\'historique et les fichiers de diagnostic ont été supprimés. Vos réglages n\'ont pas changé.</string>
     <string name="set_data_delete">Supprimer toutes les données</string>
     <string name="set_about">À propos</string>
     <string name="set_about_version">CYRAVA %1$s — règles version %2$s (%3$s).</string>

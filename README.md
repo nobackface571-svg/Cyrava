@@ -252,6 +252,7 @@ Simulated pop-up scenarios to check the decision engine on the phone, without to
 - **Settings backup** (Settings › Settings backup): exports / restores profile, notifications, theme and the list of monitored apps (no history, no screen text).
 - **History export** (History tab): **JSON** or **CSV** (readable in a spreadsheet).
 - **Rules files** (Settings › Detection rules): you can import a newer rules file. It is checked before use: the safety guard and switch handling **always** stay the app's own, no added phrase can contain an accept word, and at the slightest doubt the file is rejected. Nothing it contains is executed. See [docs/cmp-library/IMPORT_REGLES.md](docs/cmp-library/IMPORT_REGLES.md).
+- **Erase history and diagnostics** (Settings › Stored data): erases the history and all diagnostic files, and keeps your settings.
 - **Delete all data** (Settings › Stored data): erases settings, history, diagnostics and imported rules.
 
 ## 10. FAQ and troubleshooting

@@ -252,6 +252,7 @@ Scénarios de fenêtres simulées pour vérifier le moteur de décision sur le t
 - **Sauvegarde des réglages** (Réglages › Sauvegarde) : exporte / restaure profil, notifications, thème et liste des applis surveillées (ni historique ni texte d'écran).
 - **Export de l'historique** (onglet Historique) : **JSON** ou **CSV** (lisible dans un tableur).
 - **Fichiers de règles** (Réglages › Règles de détection) : vous pouvez importer un fichier de règles plus récent. Il est contrôlé avant usage : le garde-fou et la gestion des interrupteurs restent **toujours** ceux de l'appli, aucune formule ajoutée ne peut contenir un mot d'acceptation, et au moindre doute le fichier est refusé. Rien de ce qu'il contient n'est exécuté. Voir [docs/cmp-library/IMPORT_REGLES.md](docs/cmp-library/IMPORT_REGLES.fr.md).
+- **Effacer l'historique et les diagnostics** (Réglages › Données enregistrées) : efface l'historique et tous les fichiers de diagnostic, et garde vos réglages.
 - **Supprimer toutes les données** (Réglages › Données enregistrées) : efface réglages, historique, diagnostics et règles importées.
 
 ## 10. Questions fréquentes et dépannage

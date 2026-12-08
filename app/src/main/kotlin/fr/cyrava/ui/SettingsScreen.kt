@@ -86,6 +86,7 @@ private fun SettingsMenu(padding: PaddingValues, onNavigate: (SettingsPage) -> U
     val files by app.diagnostics.files.collectAsState()
     var notice by remember { mutableStateOf<Notice?>(null) }
     var confirmDelete by remember { mutableStateOf(false) }
+    var confirmClearTraces by remember { mutableStateOf(false) }
 
     var refresh by remember { mutableIntStateOf(0) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { refresh++ }
@@ -356,6 +357,11 @@ private fun SettingsMenu(padding: PaddingValues, onNavigate: (SettingsPage) -> U
         item {
             SectionCard(title = stringResource(R.string.set_data), icon = R.drawable.ic_delete) {
                 BodyText(stringResource(R.string.set_data_note))
+                // 08/12 : effacer les traces (historique + diagnostics) sans toucher aux réglages.
+                OutlinedButton(
+                    onClick = { confirmClearTraces = true },
+                    modifier = Modifier.fillMaxWidth(),
+                ) { Text(stringResource(R.string.set_traces_clear)) }
                 Button(
                     onClick = { confirmDelete = true },
                     colors = ButtonDefaults.buttonColors(
@@ -400,6 +406,28 @@ private fun SettingsMenu(padding: PaddingValues, onNavigate: (SettingsPage) -> U
             title = { Text(n.title) },
             text = { Column(Modifier.verticalScroll(rememberScrollState())) { Text(n.text) } },
             confirmButton = { TextButton(onClick = { notice = null }) { Text(stringResource(R.string.ok)) } },
+        )
+    }
+
+    if (confirmClearTraces) {
+        AlertDialog(
+            onDismissRequest = { confirmClearTraces = false },
+            title = { Text(stringResource(R.string.set_traces_t)) },
+            text = { Text(stringResource(R.string.set_traces)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmClearTraces = false
+                    scope.launch {
+                        app.journal.clear()
+                        withContext(Dispatchers.IO) {
+                            app.diagnostics.deleteAll()
+                            File(context.cacheDir, "exports").deleteRecursively()
+                        }
+                        notice = Notice(res.getString(R.string.set_traces_done_t), res.getString(R.string.set_traces_done))
+                    }
+                }) { Text(stringResource(R.string.set_traces_ok)) }
+            },
+            dismissButton = { TextButton(onClick = { confirmClearTraces = false }) { Text(stringResource(R.string.apps_cancel)) } },
         )
     }
 
