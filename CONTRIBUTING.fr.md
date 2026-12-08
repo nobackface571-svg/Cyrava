@@ -30,7 +30,7 @@ Si vous partez d'un fichier de diagnostic, ajoutez de préférence un scénario 
 
 ## Modifier l'interface
 
-- Textes simples, sans jargon, en français (`res/values`) et en anglais (`res/values-en`).
+- Textes simples, sans jargon, dans les 4 langues de l'appli : français (`res/values`), anglais (`res/values-en`), espagnol (`res/values-es`) et allemand (`res/values-de`). Tout texte visible ajouté ou modifié doit l'être dans les 4 fichiers.
 - Si un texte visible change, mettez à jour `.github/scripts/e2e.sh`, qui retrouve les éléments par leur texte.
 - Pas de chiffres ni de statuts qui ne viennent pas de données réelles.
 

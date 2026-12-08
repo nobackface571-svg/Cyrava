@@ -8,7 +8,7 @@ This guide sums up, step by step, how to install CYRAVA, allow it and try it. It
 > - CYRAVA works on **Android 8 or later**. The "restricted settings" steps only apply to **Android 13 and later**.
 > - CYRAVA **has no Internet access** and **only** reads the apps you tick.
 > - Menu names may vary slightly depending on the phone brand (Samsung, Xiaomi, Pixel…).
-> - The app is available in **English and French**: **Settings › Language**.
+> - The app is available in **English, French, Spanish and German**: **Settings › Language**.
 
 ---
 
