@@ -609,4 +609,17 @@
     <string name="set_battery_idle">• %1$d lecturas de pantalla sin ventana de cookies: %2$s s de proceso</string>
     <string name="set_battery_windows">• %1$d pasadas sobre una ventana de cookies: %2$s s</string>
     <string name="set_battery_note">Son duraciones medidas, no un porcentaje de batería. El consumo real aparece en los ajustes de Android: Batería › Uso de batería › CYRAVA. Solo se leen las aplicaciones marcadas: cuantas menos haya, menos trabaja CYRAVA.</string>
+
+    <!-- Animation de mise à jour du Centre de diagnostic (une fois par version) -->
+    <string name="intro_skip">Omitir</string>
+    <string name="intro_updated">ACTUALIZACIÓN INSTALADA</string>
+    <string name="intro_version">CYRAVA %1$s</string>
+    <string name="intro_service">Servicio de accesibilidad</string>
+    <string name="intro_rules">Reglas de detección</string>
+    <string name="intro_apps">Apps vigiladas</string>
+    <string name="intro_no_internet">Sin permiso de Internet</string>
+    <string name="intro_ok">verificado</string>
+    <string name="intro_not_ok">por revisar</string>
+    <string name="intro_ready">LISTO</string>
+    <string name="intro_attention">POR REVISAR</string>
 </resources>

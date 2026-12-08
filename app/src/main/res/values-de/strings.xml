@@ -609,4 +609,17 @@
     <string name="set_battery_idle">• %1$d Bildschirmlesungen ohne Cookie-Fenster: %2$s s Verarbeitung</string>
     <string name="set_battery_windows">• %1$d Durchläufe auf einem Cookie-Fenster: %2$s s</string>
     <string name="set_battery_note">Das sind gemessene Zeiten, kein Akku-Prozentsatz. Den echten Verbrauch zeigen die Android-Einstellungen: Akku › Akkunutzung › CYRAVA. Nur angehakte Apps werden gelesen: Je weniger es sind, desto weniger arbeitet CYRAVA.</string>
+
+    <!-- Animation de mise à jour du Centre de diagnostic (une fois par version) -->
+    <string name="intro_skip">Überspringen</string>
+    <string name="intro_updated">UPDATE INSTALLIERT</string>
+    <string name="intro_version">CYRAVA %1$s</string>
+    <string name="intro_service">Bedienungshilfe-Dienst</string>
+    <string name="intro_rules">Erkennungsregeln</string>
+    <string name="intro_apps">Überwachte Apps</string>
+    <string name="intro_no_internet">Keine Internet-Berechtigung</string>
+    <string name="intro_ok">geprüft</string>
+    <string name="intro_not_ok">prüfen</string>
+    <string name="intro_ready">BEREIT</string>
+    <string name="intro_attention">BITTE PRÜFEN</string>
 </resources>

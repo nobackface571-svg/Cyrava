@@ -52,11 +52,11 @@ import fr.cyrava.R
 
 /** Couleurs de marque CYRAVA, identiques en thème clair et sombre (carte héros, bouton central). */
 object CyravaColors {
-    val Night = Color(0xFF040D18)
+    val Night = Color(0xFF03070F)
     val Navy = Color(0xFF071A2C)
     val Deep = Color(0xFF0C2A44)
-    val Cyan = Color(0xFF4FE3F5)
-    val Gold = Color(0xFFF2BE5C)
+    val Cyan = Color(0xFF3FC3FF)
+    val Gold = Color(0xFFF2C25A)
     val Green = Color(0xFF4ADE9B)
     val Red = Color(0xFFFF6B6B)
     val Text = Color(0xFFEFF7FB)
