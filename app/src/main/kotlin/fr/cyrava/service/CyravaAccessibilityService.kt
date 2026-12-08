@@ -4,6 +4,7 @@ import android.accessibilityservice.AccessibilityService
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.PowerManager
 import android.os.SystemClock
 import android.util.Log
 import android.view.accessibility.AccessibilityEvent
@@ -14,6 +15,7 @@ import fr.cyrava.core.BrowserPolicy
 import fr.cyrava.core.ControlIssue
 import fr.cyrava.core.DiagnosticExport
 import fr.cyrava.core.DiagnosticThrottle
+import fr.cyrava.core.IdlePacing
 import fr.cyrava.core.Outcome
 import fr.cyrava.core.Op
 import fr.cyrava.core.PartialReadPolicy
@@ -86,6 +88,9 @@ class CyravaAccessibilityService : AccessibilityService() {
 
     /** Analyses consécutives sans fenêtre de consentement (pour ralentir le rythme). */
     @Volatile private var idleStreak = 0
+
+    /** Moment (horloge système) de la première de ces analyses sans fenêtre (-1 : aucune). Voir [IdlePacing]. */
+    @Volatile private var idleSince = -1L
 
     /** Vrai si le passage en cours a porté sur une fenêtre de cookies (compteur de travail, 27/11). */
     @Volatile private var runActed = false
@@ -177,16 +182,24 @@ class CyravaAccessibilityService : AccessibilityService() {
         val s = settings
         // Double contrôle : on ignore tout paquet non surveillé, et rien n'est fait en pause.
         if (!s.enabled || pkg !in s.monitored || SystemPackagePolicy.shouldIgnore(pkg)) return
+        // Économie d'énergie (08/12) : écran éteint, rien à lire.
+        if (getSystemService(PowerManager::class.java)?.isInteractive == false) return
         // Nouvelle fenêtre (dialogue, activité) : on repasse au rythme normal.
-        if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) idleStreak = 0
+        if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) resetIdle()
         if (sessionJob?.isActive == true || pendingJob?.isActive == true) return
-        // Regroupement : au plus une analyse toutes les ~300 ms, même si l'appli émet en continu ;
-        // ralenti à 1 s quand l'écran ne contient manifestement pas de fenêtre de consentement.
-        val wait = if (idleStreak < IDLE_STREAK_BEFORE_SLOWDOWN) rules.limits.debounceMs else SLOW_DEBOUNCE_MS
+        // Regroupement : au plus une analyse toutes les ~200 ms, même si l'appli émet en continu ;
+        // ralenti par paliers (1 s, puis 3 s, puis 10 s) tant qu'aucune fenêtre de consentement n'est trouvée.
+        val idleFor = idleSince.let { if (it < 0) 0L else SystemClock.elapsedRealtime() - it }
+        val wait = IdlePacing.waitMs(idleStreak, idleFor, rules.limits.debounceMs)
         pendingJob = scope.launch {
             delay(wait)
             startSession()
         }
+    }
+
+    private fun resetIdle() {
+        idleStreak = 0
+        idleSince = -1L
     }
 
     private fun startSession() {
@@ -316,7 +329,7 @@ class CyravaAccessibilityService : AccessibilityService() {
                 }
                 if (!capture.screen.isPartial) rememberPanel(capture)
                 if (step != Step.Idle) {
-                    idleStreak = 0
+                    resetIdle()
                     // Compteurs uniquement (aucun texte d'écran) : utile pour le débogage via logcat.
                     engine.lastAnalysis?.let { a ->
                         Log.d(
@@ -331,6 +344,7 @@ class CyravaAccessibilityService : AccessibilityService() {
                 when (step) {
                     Step.Idle -> {
                         capture.close()
+                        if (idleSince < 0) idleSince = SystemClock.elapsedRealtime()
                         idleStreak++
                         return
                     }
@@ -604,8 +618,6 @@ class CyravaAccessibilityService : AccessibilityService() {
 
     companion object {
         private const val TAG = "CYRAVA"
-        private const val IDLE_STREAK_BEFORE_SLOWDOWN = 5
-        private const val SLOW_DEBOUNCE_MS = 1_000L
         private const val SCROLL_STEP_DELAY_MS = 50L
         /** Lectures rapides (fenêtre de cookies seule) de suite au plus, avant une lecture complète. */
         private const val PARTIAL_READS_IN_A_ROW = 4
