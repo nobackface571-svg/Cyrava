@@ -489,7 +489,10 @@ private suspend fun writeText(context: Context, res: Resources, uri: Uri, text: 
 private fun LanguageChoices(context: Context) {
     val manager = remember { context.getSystemService(android.app.LocaleManager::class.java) }
     var current by remember { mutableStateOf(manager.applicationLocales.toLanguageTags()) }
-    listOf("" to R.string.lang_system, "fr" to R.string.lang_fr, "en" to R.string.lang_en).forEach { (tag, label) ->
+    listOf(
+        "" to R.string.lang_system, "fr" to R.string.lang_fr, "en" to R.string.lang_en,
+        "es" to R.string.lang_es, "de" to R.string.lang_de,
+    ).forEach { (tag, label) ->
         RadioRow(
             label = stringResource(label),
             selected = current == tag || (tag.isNotEmpty() && current.startsWith("$tag-")),

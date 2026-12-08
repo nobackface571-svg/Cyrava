@@ -9,7 +9,7 @@
 **CYRAVA automatically rejects cookie / tracker consent pop-ups (GDPR, IAB TCF)** in the Android apps, games and browsers you choose: it taps "Reject all", or opens the options, **turns off every switch (consent AND legitimate interest)** and confirms. **It never taps "Accept".**
 
 - Recognises 38 consent platforms (Google UMP, Didomi, OneTrust, Sourcepoint, InMobi Choice, Usercentrics, Sirdata, Axeptio, Cookiebot, TrustArc, Consentmanager, iubenda, CookieYes, Commanders Act…) and generic "TCF" pop-ups, in 7 languages (French, English, German, Spanish, Italian, Portuguese, Dutch).
-- App interface in **English or French** (Settings › Language). The engine's detailed explanations and exported files stay in French.
+- App interface in **English, French, Spanish or German** (Settings › Language). The engine's detailed explanations and exported files stay in French.
 - No Internet permission: nothing leaves the phone, except a file you share yourself.
 - Only reads the apps you tick.
 - Reports only what it actually observed: a rejection is called "verified" only if the switches were seen turned off. A simple tap on "Reject all" followed by the pop-up closing is reported as **"rejected with the site's button, unverifiable"**: CYRAVA cannot see what the app saved.
