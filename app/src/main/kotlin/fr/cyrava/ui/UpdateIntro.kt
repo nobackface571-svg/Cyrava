@@ -43,22 +43,23 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import kotlin.math.PI
-import kotlin.math.sin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.edit
@@ -66,6 +67,12 @@ import fr.cyrava.R
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.roundToInt
+import kotlin.math.sin
+import kotlin.math.sqrt
 
 /**
  * Animation de mise à jour du Centre de diagnostic (09/12/2026) : montrée UNE seule fois par version,
@@ -137,6 +144,8 @@ fun UpdateIntroOverlay(
     val ready = remember { Animatable(0f) }
     val fade = remember { Animatable(1f) }
     val flight = remember { Animatable(0f) }
+    // Le vrai phénix de l'appli : l'icône CYRAVA (fond transparent), pas un dessin à part.
+    val emblem = ImageBitmap.imageResource(R.drawable.ic_launcher_cyrava)
     val finish by rememberUpdatedState(onFinished)
     val halo by rememberInfiniteTransition(label = "halo").animateFloat(
         initialValue = 0.45f,
@@ -187,7 +196,7 @@ fun UpdateIntroOverlay(
             .pointerInput(Unit) { detectTapGestures { } },
     ) {
         if (flight.value < 1f) {
-            Canvas(Modifier.fillMaxSize()) { drawFlight(flight.value, flap) }
+            Canvas(Modifier.fillMaxSize()) { drawFlight(flight.value, flap, emblem) }
         }
         TextButton(
             onClick = onFinished,
@@ -328,8 +337,11 @@ private fun DrawScope.flightPoint(t: Float, span: Float): Offset {
     return Offset(x, y)
 }
 
-/** Vol complet : traînée d'étincelles bleues et dorées, puis le phénix. */
-private fun DrawScope.drawFlight(t: Float, flap: Float) {
+/**
+ * Vol complet : traînée d'étincelles bleues et dorées, flammes, ailes de lumière qui battent,
+ * puis l'emblème CYRAVA lui-même (bouclier, œil et phénix de l'icône) au centre.
+ */
+private fun DrawScope.drawFlight(t: Float, flap: Float, emblem: ImageBitmap) {
     val span = size.minDimension * 0.42f
     for (i in 1..18) {
         val ti = t - i * 0.016f
@@ -343,63 +355,77 @@ private fun DrawScope.drawFlight(t: Float, flap: Float) {
             center = Offset(p.x + wobble, p.y),
         )
     }
-    // L'oiseau grandit un peu en passant au milieu de l'écran.
+    // L'emblème grandit un peu en passant au milieu de l'écran.
     val grow = 0.85f + 0.25f * sin(t * PI.toFloat())
-    drawPhoenix(flightPoint(t, span), span * grow, flap)
+    val c = flightPoint(t, span)
+    val s = span * grow
+    drawFlames(c, s, t)
+    drawLightWings(c, s, flap)
+    // Halo derrière le bouclier.
+    drawCircle(
+        brush = Brush.radialGradient(listOf(IntroBlue.copy(alpha = 0.45f), Color.Transparent), center = c, radius = s * 0.65f),
+        radius = s * 0.65f,
+        center = c,
+    )
+    val side = (s * 1.25f).roundToInt().coerceAtLeast(1)
+    drawImage(
+        image = emblem,
+        dstOffset = IntOffset((c.x - side / 2f).roundToInt(), (c.y - side / 2f).roundToInt()),
+        dstSize = IntSize(side, side),
+        filterQuality = FilterQuality.High,
+    )
+}
+
+/** Plume (ou langue de feu) en forme de feuille, de [root] à [tip], de largeur [width]. */
+private fun featherPath(root: Offset, tip: Offset, width: Float): Path {
+    val dx = tip.x - root.x
+    val dy = tip.y - root.y
+    val len = sqrt(dx * dx + dy * dy).coerceAtLeast(1f)
+    val nx = -dy / len * width
+    val ny = dx / len * width
+    val mx = root.x + dx * 0.45f
+    val my = root.y + dy * 0.45f
+    return Path().apply {
+        moveTo(root.x, root.y)
+        quadraticTo(mx + nx, my + ny, tip.x, tip.y)
+        quadraticTo(mx - nx, my - ny, root.x, root.y)
+        close()
+    }
 }
 
 /**
- * Phénix stylisé aux couleurs de l'icône (bleu électrique et or), vu de face, tête vers le haut.
- * [flap] de -1 (ailes basses) à 1 (ailes hautes).
+ * Deux ailes de lumière, plume par plume, bleu électrique à la base et or au bout, qui partent des
+ * épaules du bouclier. [flap] de -1 (ailes basses) à 1 (ailes hautes).
  */
-private fun DrawScope.drawPhoenix(c: Offset, span: Float, flap: Float) {
-    val body = Brush.verticalGradient(
-        listOf(IntroBlue, Color(0xFF1E8BFF), IntroGold),
-        startY = c.y - span * 0.35f,
-        endY = c.y + span * 0.6f,
-    )
-    val wings = Path()
+private fun DrawScope.drawLightWings(c: Offset, s: Float, flap: Float) {
+    val feathers = 9
     for (side in listOf(-1f, 1f)) {
-        val tipX = c.x + side * span * 0.5f
-        val tipY = c.y - span * (0.12f + 0.38f * flap)
-        wings.moveTo(c.x, c.y - span * 0.06f)
-        wings.cubicTo(
-            c.x + side * span * 0.18f, c.y - span * (0.22f + 0.12f * flap),
-            c.x + side * span * 0.40f, c.y - span * (0.30f + 0.30f * flap),
-            tipX, tipY,
-        )
-        // Bord inférieur découpé en plumes.
-        for (k in 1..3) {
-            val f = k / 4f
-            val px = tipX + (c.x - tipX) * f
-            val py = tipY + (c.y + span * 0.08f - tipY) * f
-            wings.quadraticTo(px + side * span * 0.02f, py + span * 0.10f, px - side * span * 0.03f, py + span * 0.04f)
+        val root = Offset(c.x + side * s * 0.22f, c.y - s * 0.10f)
+        for (k in 0 until feathers) {
+            val angle = ((68f - k * 11f) + flap * 16f * (1f - k / (feathers * 1.6f))) * PI.toFloat() / 180f
+            val len = s * (0.45f + 0.40f * sin(PI.toFloat() * (k + 0.6f) / (feathers + 0.6f)))
+            val tip = Offset(root.x + side * cos(angle) * len, root.y - sin(angle) * len)
+            val path = featherPath(root, tip, len * 0.11f)
+            // Lueur, puis la plume.
+            drawPath(path, IntroBlue.copy(alpha = 0.22f), style = Stroke(width = s * 0.035f))
+            drawPath(
+                path,
+                Brush.linearGradient(listOf(IntroBlue, Color(0xFF1E8BFF), IntroGold), start = root, end = tip),
+                alpha = 0.92f - 0.03f * abs(k - 3),
+            )
         }
-        wings.lineTo(c.x, c.y + span * 0.10f)
-        wings.close()
     }
-    val tail = Path()
-    for (k in -1..1) {
-        tail.moveTo(c.x, c.y + span * 0.12f)
-        tail.cubicTo(
-            c.x + k * span * 0.10f, c.y + span * 0.30f,
-            c.x + k * span * 0.20f - flap * span * 0.03f, c.y + span * 0.42f,
-            c.x + k * span * 0.14f, c.y + span * 0.62f,
+}
+
+/** Flammes dorées sous le bouclier, qui ondulent pendant le vol. */
+private fun DrawScope.drawFlames(c: Offset, s: Float, t: Float) {
+    for (k in -2..2) {
+        val root = Offset(c.x + k * s * 0.06f, c.y + s * 0.34f)
+        val sway = sin(t * 40f + k * 1.3f) * s * 0.05f
+        val tip = Offset(c.x + k * s * 0.13f + sway, c.y + s * (0.95f - 0.10f * abs(k)))
+        drawPath(
+            featherPath(root, tip, s * 0.05f),
+            Brush.linearGradient(listOf(IntroGold, IntroGold.copy(alpha = 0f)), start = root, end = tip),
         )
     }
-    // Halo, puis formes pleines.
-    drawPath(wings, IntroBlue.copy(alpha = 0.28f), style = Stroke(width = span * 0.06f, join = StrokeJoin.Round))
-    drawPath(tail, IntroGold.copy(alpha = 0.30f), style = Stroke(width = span * 0.07f, cap = StrokeCap.Round))
-    drawPath(wings, body)
-    drawPath(tail, IntroGold, style = Stroke(width = span * 0.03f, cap = StrokeCap.Round))
-    drawOval(body, topLeft = Offset(c.x - span * 0.055f, c.y - span * 0.20f), size = Size(span * 0.11f, span * 0.36f))
-    drawCircle(IntroBlue, radius = span * 0.055f, center = Offset(c.x, c.y - span * 0.24f))
-    val beak = Path().apply {
-        moveTo(c.x - span * 0.022f, c.y - span * 0.28f)
-        lineTo(c.x, c.y - span * 0.34f)
-        lineTo(c.x + span * 0.022f, c.y - span * 0.28f)
-        close()
-    }
-    drawPath(beak, IntroGold)
-    drawCircle(Color.White, radius = span * 0.012f, center = Offset(c.x, c.y - span * 0.25f))
 }
