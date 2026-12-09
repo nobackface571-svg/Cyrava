@@ -18,12 +18,18 @@ class SecuriteCiblesTest {
 
     @Test
     fun `Autoriser la selection - formule exacte seulement`() {
-        for (ok in listOf("Autoriser la sélection", "Allow selection", "Auswahl erlauben")) {
+        for (ok in listOf(
+            "Autoriser la sélection", "Allow selection", "Auswahl erlauben",
+            "Accepter les choix", "Accepter la sélection", "Accepter ma sélection", "Accept selection", "Accept my choices",
+        )) {
             Tree.reset()
             val b = button(ok)
             assertNotNull(ok, SelectionConfirm.find(window(text("Cookies"), b)))
         }
-        for (ko in listOf("Autoriser tous", "Autoriser la sélection et tout accepter", "Tout autoriser", "Allow all", "Autoriser")) {
+        for (ko in listOf(
+            "Autoriser tous", "Autoriser la sélection et tout accepter", "Tout autoriser", "Allow all", "Autoriser",
+            "Tout accepter", "Accepter tout", "Accepter", "Accept all", "Accepter les choix et tout accepter", "Accepter tous les choix",
+        )) {
             Tree.reset()
             assertNull(ko, SelectionConfirm.find(window(text("Cookies"), button(ko))))
         }
@@ -43,6 +49,10 @@ class SecuriteCiblesTest {
         val guard = SafetyGuard(rules)
         assertTrue(!guard.checkText("Autoriser la sélection").isAllowed)
         assertTrue(guard.checkText("Autoriser la sélection", selectionConfirm = true).isAllowed)
+        // 09/12 : « Accepter les choix » suit exactement la même règle ; « Tout accepter » jamais.
+        assertTrue(!guard.checkText("Accepter les choix").isAllowed)
+        assertTrue(guard.checkText("Accepter les choix", selectionConfirm = true).isAllowed)
+        assertTrue(!guard.checkText("Tout accepter", selectionConfirm = true).isAllowed)
         assertTrue(!guard.checkText("Tout autoriser", selectionConfirm = true).isAllowed)
     }
 

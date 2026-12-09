@@ -322,6 +322,18 @@ class CommonJourneyTest {
     }
 
     @Test
+    fun `historique - les boutons cliques sont notes par categorie, validation comprise, jamais accepter`() {
+        val app = Partners(googleAllowed = false)
+        val clock = FakeClock()
+        val o = runEngine(app, RefusalEngine(rules) { clock.now }, clock).outcome
+        assertTrue(app.saved)
+        val clicked = o!!.clickedButtons
+        assertTrue(clicked.toString(), ButtonKind.CONFIRM in clicked)
+        assertEquals("la validation est le dernier bouton cliqué", ButtonKind.CONFIRM, clicked.last())
+        assertFalse(clicked.toString(), ButtonKind.ACCEPT in clicked)
+    }
+
+    @Test
     fun `Autoriser selectionne hors de l'ecran - jamais verifie, rien enregistre`() {
         val app = object : FakeApp() {
             var options = false

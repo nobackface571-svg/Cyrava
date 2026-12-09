@@ -2,6 +2,7 @@ package fr.cyrava.data
 
 import android.content.Context
 import android.util.Log
+import fr.cyrava.core.ButtonKind
 import fr.cyrava.core.Confidence
 import fr.cyrava.core.OutcomeStatus
 import fr.cyrava.core.SessionTiming
@@ -52,6 +53,14 @@ data class LogEntry(
     val captureTruncated: Boolean = false,
     /** Durées des étapes (lecture de l'écran, décochage, défilement, attentes…) ; null pour les anciennes entrées. */
     val timing: SessionTiming.Summary? = null,
+    /** Interrupteurs distincts vus pendant la session ; null pour les anciennes entrées. */
+    val togglesSeen: Int? = null,
+    /** Interrupteurs déjà désactivés à leur première lecture ; null pour les anciennes entrées. */
+    val togglesAlreadyOff: Int? = null,
+    /** Interrupteurs activés à leur première lecture ; null pour les anciennes entrées. */
+    val togglesInitiallyOn: Int? = null,
+    /** Catégories des boutons cliqués, dans l'ordre (jamais leur texte) ; null pour les anciennes entrées. */
+    val clickedButtons: List<ButtonKind>? = null,
     /** Identifiant persistant utilisé comme clé stable par les listes Compose. */
     val id: String = UUID.randomUUID().toString(),
 ) {
@@ -160,6 +169,10 @@ class LogRepository(context: Context, scope: CoroutineScope) {
             .put("sv", e.stateVerified ?: JSONObject.NULL)
             .put("ct", e.captureTruncated)
             .put("id", e.id)
+            .apply { e.togglesSeen?.let { put("tv", it) } }
+            .apply { e.togglesAlreadyOff?.let { put("td", it) } }
+            .apply { e.togglesInitiallyOn?.let { put("ti", it) } }
+            .apply { e.clickedButtons?.let { list -> put("bc", JSONArray().apply { list.forEach { put(it.name) } }) } }
             .apply { e.reason?.let { put("m", it) } }
             .apply { e.timing?.let { put("tm", timingJson(it)) } }
 
@@ -208,6 +221,12 @@ class LogRepository(context: Context, scope: CoroutineScope) {
                 stateVerified = if (o.has("sv") && !o.isNull("sv")) o.optBoolean("sv") else null,
                 captureTruncated = o.optBoolean("ct"),
                 timing = timingFrom(o.optJSONObject("tm")),
+                togglesSeen = if (o.has("tv")) o.optInt("tv") else null,
+                togglesAlreadyOff = if (o.has("td")) o.optInt("td") else null,
+                togglesInitiallyOn = if (o.has("ti")) o.optInt("ti") else null,
+                clickedButtons = o.optJSONArray("bc")?.let { arr ->
+                    (0 until arr.length()).mapNotNull { i -> ButtonKind.entries.firstOrNull { it.name == arr.optString(i) } }
+                },
                 // Migration déterministe : les anciennes lignes reçoivent un ID stable
                 // selon leur position historique, puis cet ID est persisté à la prochaine écriture.
                 id = o.optString("id").takeIf { it.isNotBlank() } ?: "legacy-$legacyIndex",
@@ -239,6 +258,11 @@ class LogRepository(context: Context, scope: CoroutineScope) {
                         .put("etatVerifie", when (e.stateVerified) { true -> "oui"; false -> "non"; null -> "non_mesure" })
                         .put("captureTronquee", e.captureTruncated)
                         .put("interrupteursDesactives", e.togglesOff)
+                        // 09/12 : combien d'interrupteurs au total, et quels boutons (catégorie seulement).
+                        .put("interrupteursVus", e.togglesSeen ?: JSONObject.NULL)
+                        .put("interrupteursActivesAuDepart", e.togglesInitiallyOn ?: JSONObject.NULL)
+                        .put("interrupteursDejaDesactives", e.togglesAlreadyOff ?: JSONObject.NULL)
+                        .put("boutonsCliques", e.clickedButtons?.let { list -> JSONArray().apply { list.forEach { put(it.journalLabel) } } } ?: JSONObject.NULL)
                         .put("interfaceModifiee", e.interfaceChanged)
                         .put("motif", e.reason ?: "")
                         // Durées en millisecondes (22/11) : où passe le temps sur le téléphone.
@@ -256,7 +280,7 @@ class LogRepository(context: Context, scope: CoroutineScope) {
                 val safe = if (Regex("^[\\u0000-\\u0020]*[=+@-]").containsMatchIn(value)) "'$value" else value
                 return "\"" + safe.replace("\"", "\"\"") + "\""
             }
-            val header = "date;application;package;plateforme;resultat;confiance;actions;banniere_detectee;controles_reconnus;actions_tentees;actions_executees;actions_bloquees;etat_verifie;capture_tronquee;interrupteurs_desactives;interface_modifiee;motif;duree_totale_ms;durees"
+            val header = "date;application;package;plateforme;resultat;confiance;actions;banniere_detectee;controles_reconnus;actions_tentees;actions_executees;actions_bloquees;etat_verifie;capture_tronquee;interrupteurs_desactives;interface_modifiee;motif;duree_totale_ms;durees;interrupteurs_vus;interrupteurs_actives_au_depart;interrupteurs_deja_desactives;boutons_cliques"
             return (listOf(header) + entries.map { e ->
                 listOf(
                     iso(e.time), e.appName, e.packageName, e.platform, e.status.label, e.confidence.label,
@@ -273,6 +297,10 @@ class LogRepository(context: Context, scope: CoroutineScope) {
                     e.reason ?: "",
                     e.timing?.totalMs?.toString() ?: "",
                     e.timing?.toMap()?.entries?.joinToString(" ") { "${it.key}=${it.value}" } ?: "",
+                    e.togglesSeen?.toString() ?: "",
+                    e.togglesInitiallyOn?.toString() ?: "",
+                    e.togglesAlreadyOff?.toString() ?: "",
+                    e.clickedButtons?.joinToString(" > ") { it.journalLabel } ?: "",
                 ).joinToString(";") { cell(it) }
             }).joinToString("\n")
         }
