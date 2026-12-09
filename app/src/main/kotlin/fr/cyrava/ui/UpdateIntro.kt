@@ -46,6 +46,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -70,6 +72,7 @@ import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
+import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
@@ -154,11 +157,11 @@ fun UpdateIntroOverlay(
         label = "halo",
     )
 
-    // Battement d'ailes du phénix pendant l'envol.
-    val flap by rememberInfiniteTransition(label = "ailes").animateFloat(
-        initialValue = -1f,
+    // Cycle de battement d'ailes pendant l'envol (0 → 1, puis recommence) : 0,9 s par battement.
+    val wingPhase by rememberInfiniteTransition(label = "ailes").animateFloat(
+        initialValue = 0f,
         targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(durationMillis = 240, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        animationSpec = infiniteRepeatable(tween(durationMillis = 900, easing = LinearEasing), RepeatMode.Restart),
         label = "ailes",
     )
 
@@ -196,7 +199,7 @@ fun UpdateIntroOverlay(
             .pointerInput(Unit) { detectTapGestures { } },
     ) {
         if (flight.value < 1f) {
-            Canvas(Modifier.fillMaxSize()) { drawFlight(flight.value, flap, emblem) }
+            Canvas(Modifier.fillMaxSize()) { drawFlight(flight.value, wingPhase, emblem) }
         }
         TextButton(
             onClick = onFinished,
@@ -328,7 +331,7 @@ fun UpdateIntroOverlay(
 }
 
 private const val MAX_LINES = 4
-private const val FLIGHT_MS = 1800
+private const val FLIGHT_MS = 3600
 
 /** Position de l'oiseau à l'instant [t] (0 = sous le bas de l'écran, 1 = sorti par le haut). */
 private fun DrawScope.flightPoint(t: Float, span: Float): Offset {
@@ -341,7 +344,7 @@ private fun DrawScope.flightPoint(t: Float, span: Float): Offset {
  * Vol complet : traînée d'étincelles bleues et dorées, flammes, ailes de lumière qui battent,
  * puis l'emblème CYRAVA lui-même (bouclier, œil et phénix de l'icône) au centre.
  */
-private fun DrawScope.drawFlight(t: Float, flap: Float, emblem: ImageBitmap) {
+private fun DrawScope.drawFlight(t: Float, wingPhase: Float, emblem: ImageBitmap) {
     val span = size.minDimension * 0.42f
     for (i in 1..18) {
         val ti = t - i * 0.016f
@@ -357,10 +360,11 @@ private fun DrawScope.drawFlight(t: Float, flap: Float, emblem: ImageBitmap) {
     }
     // L'emblème grandit un peu en passant au milieu de l'écran.
     val grow = 0.85f + 0.25f * sin(t * PI.toFloat())
-    val c = flightPoint(t, span)
     val s = span * grow
+    // Le corps monte quand les ailes s'abaissent, comme un vrai battement.
+    val c = flightPoint(t, span) + Offset(0f, s * 0.04f * sin(wingPhase * 2f * PI.toFloat()))
     drawFlames(c, s, t)
-    drawLightWings(c, s, flap)
+    drawLightWings(c, s, wingPhase)
     // Halo derrière le bouclier.
     drawCircle(
         brush = Brush.radialGradient(listOf(IntroBlue.copy(alpha = 0.45f), Color.Transparent), center = c, radius = s * 0.65f),
@@ -394,38 +398,81 @@ private fun featherPath(root: Offset, tip: Offset, width: Float): Path {
 }
 
 /**
- * Deux ailes de lumière, plume par plume, bleu électrique à la base et or au bout, qui partent des
- * épaules du bouclier. [flap] de -1 (ailes basses) à 1 (ailes hautes).
+ * Deux ailes d'oiseau articulées, qui partent des épaules du bouclier : un bras (épaule → poignet)
+ * qui porte les plumes bleues, puis une main (poignet → bout de l'aile) qui porte les grandes plumes
+ * dorées. La main suit le bras avec un léger retard et chaque plume bouge un peu après sa voisine :
+ * l'aile se plie et ondule au lieu de monter et descendre d'un bloc. Elle se replie un peu en
+ * remontant. [phase] de 0 à 1 sur un battement complet.
  */
-private fun DrawScope.drawLightWings(c: Offset, s: Float, flap: Float) {
-    val feathers = 9
+private fun DrawScope.drawLightWings(c: Offset, s: Float, phase: Float) {
+    val phi = phase * 2f * PI.toFloat()
+    val fold = 1f - 0.22f * max(0f, cos(phi))
+    val deep = Color(0xFF1E8BFF)
     for (side in listOf(-1f, 1f)) {
-        val root = Offset(c.x + side * s * 0.22f, c.y - s * 0.10f)
-        for (k in 0 until feathers) {
-            val angle = ((68f - k * 11f) + flap * 16f * (1f - k / (feathers * 1.6f))) * PI.toFloat() / 180f
-            val len = s * (0.45f + 0.40f * sin(PI.toFloat() * (k + 0.6f) / (feathers + 0.6f)))
-            val tip = Offset(root.x + side * cos(angle) * len, root.y - sin(angle) * len)
-            val path = featherPath(root, tip, len * 0.11f)
-            // Lueur, puis la plume.
-            drawPath(path, IntroBlue.copy(alpha = 0.22f), style = Stroke(width = s * 0.035f))
-            drawPath(
-                path,
-                Brush.linearGradient(listOf(IntroBlue, Color(0xFF1E8BFF), IntroGold), start = root, end = tip),
-                alpha = 0.92f - 0.03f * abs(k - 3),
-            )
+        // Point à [len] de [from], dans la direction [deg] (0 = vers l'extérieur, 90 = vers le haut).
+        fun at(from: Offset, deg: Float, len: Float): Offset {
+            val r = deg * PI.toFloat() / 180f
+            return Offset(from.x + side * cos(r) * len, from.y - sin(r) * len)
         }
+        val shoulder = Offset(c.x + side * s * 0.22f, c.y - s * 0.10f)
+        val armDeg = 12f + 40f * sin(phi)
+        val wrist = at(shoulder, armDeg, s * 0.36f * (0.9f + 0.1f * fold))
+        val handDeg = armDeg - 8f + 28f * sin(phi - 0.9f)
+        val tip = at(wrist, handDeg, s * 0.40f * fold)
+
+        // Plumes du bras (bleues), le long de l'épaule au poignet.
+        for (k in 0 until 8) {
+            val f = k / 7f
+            val root = shoulder + (wrist - shoulder) * f
+            val deg = armDeg - 105f + 30f * f + 6f * sin(phi - 1.1f - 0.25f * k)
+            val end = at(root, deg, s * (0.24f + 0.08f * f))
+            drawPath(featherPath(root, end, s * 0.07f), Brush.linearGradient(listOf(IntroBlue, deep), start = root, end = end), alpha = 0.92f)
+        }
+        // Grandes plumes de la main (bleu → or), la plus longue au bout de l'aile.
+        for (k in 0 until 9) {
+            val f = k / 8f
+            val root = wrist + (tip - wrist) * ((1f - f) * 0.55f)
+            val deg = handDeg - 4f - 62f * f + 8f * sin(phi - 1.3f - 0.25f * k)
+            val len = s * (0.50f - 0.16f * f) * fold
+            val end = at(root, deg, len)
+            val path = featherPath(root, end, len * 0.14f)
+            drawPath(path, IntroGold.copy(alpha = 0.20f), style = Stroke(width = s * 0.03f))
+            drawPath(path, Brush.linearGradient(listOf(IntroBlue, deep, IntroGold), start = root, end = end), alpha = 0.95f)
+        }
+        // Bord d'attaque lumineux : épaule → poignet → bout de l'aile.
+        val edge = Path().apply {
+            moveTo(shoulder.x, shoulder.y)
+            lineTo(wrist.x, wrist.y)
+            lineTo(tip.x, tip.y)
+        }
+        drawPath(edge, IntroBlue.copy(alpha = 0.35f), style = Stroke(width = s * 0.05f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+        drawPath(edge, IntroBlue, style = Stroke(width = s * 0.018f, cap = StrokeCap.Round, join = StrokeJoin.Round))
     }
 }
 
-/** Flammes dorées sous le bouclier, qui ondulent pendant le vol. */
+/**
+ * Flammes sous le bouclier (or, puis orange, qui s'effacent), qui ondulent et vacillent pendant le vol.
+ * Elles partent sous la pointe du bouclier pour ne pas être cachées par l'emblème.
+ */
 private fun DrawScope.drawFlames(c: Offset, s: Float, t: Float) {
+    val orange = Color(0xFFFF8A2A)
     for (k in -2..2) {
-        val root = Offset(c.x + k * s * 0.06f, c.y + s * 0.34f)
-        val sway = sin(t * 40f + k * 1.3f) * s * 0.05f
-        val tip = Offset(c.x + k * s * 0.13f + sway, c.y + s * (0.95f - 0.10f * abs(k)))
+        val root = Offset(c.x + k * s * 0.05f, c.y + s * 0.36f)
+        val sway = sin(t * 60f + k * 1.3f) * s * 0.06f
+        val flicker = 1f + 0.18f * sin(t * 90f + k * 2.1f)
+        val tip = Offset(c.x + k * s * 0.16f + sway, c.y + s * (0.36f + (1.05f - 0.16f * abs(k)) * flicker))
+        val path = featherPath(root, tip, s * (0.10f - 0.015f * abs(k)))
+        // Lueur, puis la flamme.
+        drawPath(path, orange.copy(alpha = 0.35f), style = Stroke(width = s * 0.05f))
         drawPath(
-            featherPath(root, tip, s * 0.05f),
-            Brush.linearGradient(listOf(IntroGold, IntroGold.copy(alpha = 0f)), start = root, end = tip),
+            path,
+            Brush.linearGradient(
+                0f to IntroGold,
+                0.55f to orange,
+                1f to orange.copy(alpha = 0f),
+                start = root,
+                end = tip,
+            ),
         )
     }
 }
