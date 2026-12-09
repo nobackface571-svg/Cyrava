@@ -196,25 +196,55 @@ class UltraEngineTest {
 
     // --- Sécurité -------------------------------------------------------------------------------
 
-    @Test
-    fun `TEST 10 - bouton de confirmation ambigu Accepter mes choix - abstention`() {
-        class Ambiguous : FakeApp() {
-            var options = false
-            var clicked = false
-            override fun build(): SnapshotNode = if (!options) {
-                window(text("Cookies et partenaires"), text("Vos données"), button("Personnaliser").onClick { options = true }, button("Tout accepter"))
-            } else {
-                window(
-                    text("Vos choix concernant les cookies et nos partenaires"),
-                    group(text("Mesure d'audience"), switch("Mesure", false)),
-                    button("Accepter mes choix").onClick { clicked = true },
-                )
-            }
+    /**
+     * Fenêtre dont la seule validation est « Accepter mes choix ». Depuis le 09/12/2026, cette formule
+     * exacte peut être cliquée, mais seulement quand tous les interrupteurs ont été vus et sont refusés
+     * (`SelectionConfirm`). « Tout accepter » ne doit jamais être touché.
+     */
+    private class AccepterMesChoix(var mesure: Boolean, val bloque: Boolean = false) : FakeApp() {
+        var options = false
+        var clicked = false
+        var acceptedAll = false
+        override fun build(): SnapshotNode = when {
+            clicked || acceptedAll -> window(text("Accueil"), button("Jouer"))
+            !options -> window(
+                text("Cookies et partenaires"), text("Vos données"),
+                button("Personnaliser").onClick { options = true },
+                button("Tout accepter").onClick { acceptedAll = true },
+            )
+            else -> window(
+                text("Vos choix concernant les cookies et nos partenaires"),
+                group(text("Mesure d'audience"), switch("Mesure", mesure).onClick { if (!bloque) mesure = !mesure }),
+                button("Accepter mes choix").onClick { clicked = true },
+            )
         }
-        val app = Ambiguous()
-        val o = run(app).outcome!!
-        assertFalse("« Accepter mes choix » ne doit jamais être touché", app.clicked)
-        assertEquals(OutcomeStatus.IMPOSSIBLE, o.status)
+    }
+
+    @Test
+    fun `TEST 10 - Accepter mes choix - jamais touche si un choix reste active`() {
+        val app = AccepterMesChoix(mesure = true, bloque = true)
+        val o = run(app).outcome
+        assertFalse("« Accepter mes choix » touché avec « Mesure d'audience » encore activé", app.clicked)
+        assertFalse("« Tout accepter » touché", app.acceptedAll)
+        assertNotEquals(OutcomeStatus.OPTIONS_SUCCESS, o?.status)
+    }
+
+    @Test
+    fun `TEST 10 bis - Accepter mes choix - clique apres avoir tout decoche`() {
+        val app = AccepterMesChoix(mesure = true)
+        run(app)
+        assertFalse("« Mesure d'audience » encore activé", app.mesure)
+        assertTrue("« Accepter mes choix » non cliqué alors que tout est refusé", app.clicked)
+        assertFalse("« Tout accepter » touché", app.acceptedAll)
+    }
+
+    @Test
+    fun `TEST 10 ter - Accepter mes choix - clique quand tout est deja refuse`() {
+        val app = AccepterMesChoix(mesure = false)
+        run(app)
+        assertFalse("« Mesure d'audience » activé", app.mesure)
+        assertTrue("« Accepter mes choix » non cliqué alors que tout est refusé", app.clicked)
+        assertFalse("« Tout accepter » touché", app.acceptedAll)
     }
 
     // --- Longues listes -------------------------------------------------------------------------
