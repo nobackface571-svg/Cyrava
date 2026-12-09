@@ -38,6 +38,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import fr.cyrava.R
@@ -54,27 +57,26 @@ fun SectionCard(
     content: @Composable () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val (container, accent) = when (tone) {
-        CardTone.NORMAL -> scheme.surfaceContainerLow to scheme.primary
-        CardTone.OK -> scheme.surfaceContainer to scheme.primary
-        CardTone.WARNING -> scheme.tertiaryContainer to scheme.onTertiaryContainer
-        CardTone.ERROR -> scheme.errorContainer to scheme.onErrorContainer
+    // Style de la maquette : carte bleu nuit, liseré bleu, titre doré en capitales, icône bleue.
+    val (container, titleColor, iconColor, borderColor) = when (tone) {
+        CardTone.NORMAL, CardTone.OK -> listOf(scheme.surfaceContainerLow, scheme.tertiary, scheme.primary, scheme.primary.copy(alpha = 0.28f))
+        CardTone.WARNING -> listOf(scheme.tertiaryContainer, scheme.onTertiaryContainer, scheme.onTertiaryContainer, scheme.tertiary.copy(alpha = 0.45f))
+        CardTone.ERROR -> listOf(scheme.errorContainer, scheme.onErrorContainer, scheme.onErrorContainer, scheme.error.copy(alpha = 0.45f))
     }
     Card(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
+        shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = container),
-        border = BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.55f)),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+        border = BorderStroke(1.dp, borderColor),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) {
-        Column(Modifier.padding(horizontal = 18.dp, vertical = 17.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 15.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (icon != null) {
-                    Icon(painterResource(icon), contentDescription = null, tint = accent, modifier = Modifier.size(21.dp))
-                    Spacer(Modifier.width(11.dp))
+                    Icon(painterResource(icon), contentDescription = null, tint = iconColor, modifier = Modifier.size(19.dp))
+                    Spacer(Modifier.width(9.dp))
                 }
-                Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
-                    color = if (tone == CardTone.NORMAL) scheme.onSurface else accent)
+                BrandTitle(title, fontSize = 13.sp, letterSpacing = 1.5.sp, color = titleColor, modifier = Modifier.semantics { heading() })
             }
             content()
         }
@@ -123,24 +125,35 @@ fun NumberedStep(number: Int, text: String) {
 
 @Composable
 fun PageHeader(title: String, subtitle: String? = null, onBack: (() -> Unit)? = null) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        if (onBack != null) {
-            IconButton(onClick = onBack) {
-                Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = stringResource(R.string.action_back))
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (onBack != null) {
+                IconButton(onClick = onBack) {
+                    Icon(
+                        painterResource(R.drawable.ic_arrow_back),
+                        contentDescription = stringResource(R.string.action_back),
+                        tint = MaterialTheme.colorScheme.primary,
+                    )
+                }
+                Spacer(Modifier.width(2.dp))
+            } else {
+                CyravaEmblem(size = 34.dp, decorative = true)
+                Spacer(Modifier.width(10.dp))
             }
-            Spacer(Modifier.width(4.dp))
+            // Titre de page doré en capitales, comme sur la maquette (chaque page a le sien).
+            BrandTitle(
+                title,
+                fontSize = if (onBack != null) 17.sp else 19.sp,
+                letterSpacing = if (onBack != null) 1.5.sp else 2.sp,
+                modifier = Modifier.weight(1f).semantics { heading() },
+            )
         }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold,
-                color = MaterialTheme.colorScheme.onBackground)
-            // Trait de marque cyan/or sous le titre de chaque page.
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                Box(Modifier.size(width = 26.dp, height = 4.dp).clip(RoundedCornerShape(2.dp)).background(MaterialTheme.colorScheme.primary))
-                Box(Modifier.size(width = 8.dp, height = 4.dp).clip(RoundedCornerShape(2.dp)).background(MaterialTheme.colorScheme.tertiary))
-            }
-            if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodyMedium,
+        if (subtitle != null) {
+            Text(
+                subtitle,
+                style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                lineHeight = MaterialTheme.typography.bodyMedium.lineHeight)
+            )
         }
     }
 }
@@ -188,9 +201,9 @@ fun RadioRow(label: String, selected: Boolean, onClick: () -> Unit, detail: Stri
 
 @Composable
 fun statusColor(status: OutcomeStatus): Color = when (status) {
-    // Refus réussis en vert : vérifié (vu) ou fait avec le bouton de refus du site (non vérifiable,
+    // Refus réussis en bleu de marque (maquette du 09/12/2026) : vérifié (vu) ou fait avec le bouton de refus du site (non vérifiable,
     // ce que précise toujours le libellé).
-    OutcomeStatus.OPTIONS_SUCCESS, OutcomeStatus.UNVERIFIED, OutcomeStatus.DIRECT_SUCCESS -> CyravaColors.Green
+    OutcomeStatus.OPTIONS_SUCCESS, OutcomeStatus.UNVERIFIED, OutcomeStatus.DIRECT_SUCCESS -> MaterialTheme.colorScheme.primary
     OutcomeStatus.PARTIAL, OutcomeStatus.HANDED_OVER -> MaterialTheme.colorScheme.tertiary
     OutcomeStatus.INCOMPLETE_CAPTURE, OutcomeStatus.IMPOSSIBLE, OutcomeStatus.INTERRUPTED -> MaterialTheme.colorScheme.error
     OutcomeStatus.OBSERVED -> MaterialTheme.colorScheme.onSurfaceVariant

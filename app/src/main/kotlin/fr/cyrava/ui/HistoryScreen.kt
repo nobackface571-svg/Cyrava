@@ -23,6 +23,9 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -132,10 +135,22 @@ fun HistoryScreen(padding: PaddingValues) {
                 ) {
                     HistoryFilter.entries.forEach { f ->
                         val n = if (f == HistoryFilter.TOUT) entries.size else entries.count { it.status in f.statuses }
+                        val on = filter == f
+                        val gold = MaterialTheme.colorScheme.tertiary
+                        // Filtres de la maquette : pastilles arrondies, la choisie en or.
                         FilterChip(
-                            selected = filter == f,
+                            selected = on,
                             onClick = { filter = f },
-                            label = { Text(stringResource(R.string.hist_filter_count, stringResource(f.labelRes), n)) },
+                            label = { Text(stringResource(R.string.hist_filter_count, stringResource(f.labelRes), n), fontWeight = FontWeight.SemiBold) },
+                            shape = RoundedCornerShape(50),
+                            colors = FilterChipDefaults.filterChipColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                                labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                selectedContainerColor = gold.copy(alpha = 0.14f),
+                                selectedLabelColor = gold,
+                            ),
+                            border = BorderStroke(1.dp, if (on) gold else MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)),
+                            modifier = Modifier.heightIn(min = 44.dp),
                         )
                     }
                 }
@@ -170,11 +185,14 @@ fun HistoryScreen(padding: PaddingValues) {
             }
         }
         items(shown, key = { e -> e.id }) { e ->
+            // Carte de la maquette : liseré bleu pour un refus réussi, or pour ce qui reste à faire.
+            val edge = statusColor(e.status)
             Card(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 5.dp),
-                shape = RoundedCornerShape(20.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                shape = RoundedCornerShape(14.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+                border = BorderStroke(1.dp, edge.copy(alpha = 0.4f)),
+                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
             ) {
                 HistoryRow(e, horizontalPadding = 14.dp)
             }

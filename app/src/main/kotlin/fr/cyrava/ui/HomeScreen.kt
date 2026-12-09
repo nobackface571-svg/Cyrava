@@ -7,6 +7,17 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.IconButton
+import androidx.compose.foundation.border
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.sp
+import fr.cyrava.core.Policy
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
@@ -24,8 +35,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Card
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -44,15 +53,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -68,8 +73,6 @@ import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
-import java.time.format.TextStyle
-import java.util.Locale
 
 /** Compteurs d'une période, calculés uniquement à partir de l'historique réel. */
 data class PeriodStats(
@@ -125,7 +128,12 @@ data class Dashboard(val today: PeriodStats, val week: PeriodStats, val all: Per
 }
 
 @Composable
-fun HomeScreen(padding: PaddingValues, onOpenApps: () -> Unit, onOpenHistory: () -> Unit) {
+fun HomeScreen(
+    padding: PaddingValues,
+    onOpenApps: () -> Unit,
+    onOpenHistory: () -> Unit,
+    onOpenSettings: () -> Unit,
+) {
     val context = LocalContext.current
     val app = context.refusBot
     val scope = rememberCoroutineScope()
@@ -135,6 +143,7 @@ fun HomeScreen(padding: PaddingValues, onOpenApps: () -> Unit, onOpenHistory: ()
     val running by CyravaAccessibilityService.running.collectAsState()
     val entries by app.journal.entries.collectAsState()
     val dashboard = remember(entries) { Dashboard.from(entries) }
+    val handedOver = remember(entries) { entries.count { it.status == OutcomeStatus.HANDED_OVER } }
 
     // Ces états système sont relus à chaque retour dans l'appli (après un passage dans les réglages).
     var refresh by remember { mutableIntStateOf(0) }
@@ -178,167 +187,188 @@ fun HomeScreen(padding: PaddingValues, onOpenApps: () -> Unit, onOpenHistory: ()
         if (!batteryOk) add("batterie")
         if (!notifOk && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) add("notifications")
     }
+    val scheme = MaterialTheme.colorScheme
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(
             start = 16.dp,
             end = 16.dp,
-            top = padding.calculateTopPadding() + 12.dp,
+            top = padding.calculateTopPadding() + 14.dp,
             bottom = padding.calculateBottomPadding() + 20.dp,
         ),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        // --- En-tête de marque ------------------------------------------------------------
+        // --- En-tête : emblème, nom en or, bouton Réglages ------------------------------------
         item(key = "entete") {
-            CyravaBrandHeader {
-                StatusPill(
-                    text = when (state) {
-                        ProtectionState.ACTIVE -> stringResource(R.string.home_pill_active)
-                        ProtectionState.PAUSED -> stringResource(R.string.home_pill_paused)
-                        ProtectionState.NO_APPS -> stringResource(R.string.home_pill_setup)
-                        ProtectionState.LOADING -> "…"
-                        else -> stringResource(R.string.home_pill_inactive)
-                    },
-                    color = state.accent,
-                )
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                CyravaEmblem(size = 38.dp)
+                Spacer(Modifier.width(10.dp))
+                BrandTitle("CYRAVA", fontSize = 20.sp, letterSpacing = 4.sp, modifier = Modifier.weight(1f))
+                IconButton(
+                    onClick = onOpenSettings,
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(scheme.surfaceContainerLow)
+                        .border(1.dp, scheme.primary.copy(alpha = 0.35f), RoundedCornerShape(12.dp)),
+                ) {
+                    Icon(
+                        painterResource(R.drawable.ic_settings),
+                        contentDescription = stringResource(R.string.tab_settings),
+                        tint = scheme.primary,
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
             }
         }
 
-        // --- Carte principale : bouton de protection --------------------------------------
+        // --- Emblème de protection, état et bouton principal ------------------------------------
         item(key = "protection") {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(32.dp),
-                colors = CardDefaults.cardColors(containerColor = CyravaColors.Navy),
-                elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(CyravaColors.heroBrush)
-                        .padding(horizontal = 20.dp, vertical = 22.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                EmblemOrb(state = state, actionLabel = actionLabel, onClick = primaryAction)
+                Spacer(Modifier.height(12.dp))
+                BrandTitle(
+                    stringResource(state.titleRes),
+                    fontSize = 21.sp,
+                    letterSpacing = 1.sp,
+                    color = if (state == ProtectionState.ACTIVE) scheme.primary else state.accent,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(4.dp))
+                val line = if (state == ProtectionState.ACTIVE && s != null) {
+                    stringResource(R.string.home_status_profile, s.policy.text())
+                } else {
+                    detail
+                }
+                if (line.isNotEmpty()) {
+                    Text(line, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, textAlign = TextAlign.Center)
+                }
+                if (s != null) {
+                    Text(
+                        when (count) {
+                            0 -> stringResource(R.string.home_count_0)
+                            1 -> stringResource(R.string.home_count_1)
+                            else -> stringResource(R.string.home_count_n, count)
+                        } + if (s.observedApps.isNotEmpty()) stringResource(R.string.home_observed, s.observedApps.size) else "",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = scheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+                Spacer(Modifier.height(14.dp))
+                val gold = scheme.tertiary
+                OutlinedButton(
+                    onClick = primaryAction,
+                    enabled = state != ProtectionState.LOADING,
+                    shape = RoundedCornerShape(50),
+                    border = BorderStroke(1.dp, gold),
+                    colors = ButtonDefaults.outlinedButtonColors(containerColor = gold.copy(alpha = 0.1f), contentColor = gold),
+                    contentPadding = PaddingValues(horizontal = 22.dp),
+                    modifier = Modifier.heightIn(min = 44.dp),
                 ) {
-                    ProtectionOrb(state = state, actionLabel = actionLabel, onClick = primaryAction)
-                    HeroText(stringResource(state.titleRes), big = true)
-                    if (detail.isNotEmpty()) HeroText(detail, muted = true)
-                    if (s != null) {
-                        HeroText(
-                            when (count) {
-                                0 -> stringResource(R.string.home_count_0)
-                                1 -> stringResource(R.string.home_count_1)
-                                else -> stringResource(R.string.home_count_n, count)
-                            } + stringResource(R.string.home_profile, s.policy.text()) +
-                                if (s.observedApps.isNotEmpty()) stringResource(R.string.home_observed, s.observedApps.size) else "",
-                            muted = true,
-                        )
-                    }
-                    Spacer(Modifier.height(4.dp))
-                    Button(
-                        onClick = primaryAction,
-                        enabled = state != ProtectionState.LOADING,
-                        shape = RoundedCornerShape(16.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = if (state == ProtectionState.ACTIVE) CyravaColors.Deep else state.accent,
-                            contentColor = if (state == ProtectionState.ACTIVE) CyravaColors.Text else CyravaColors.Night,
-                        ),
-                        modifier = Modifier.fillMaxWidth().height(52.dp),
+                    Text(actionLabel, fontWeight = FontWeight.SemiBold)
+                }
+                if (enabled && s != null) {
+                    val emergencyToast = stringResource(R.string.home_emergency_toast)
+                    TextButton(
+                        onClick = {
+                            val service = CyravaAccessibilityService.instance
+                            if (service != null) service.emergencyStop() else scope.launch { app.settings.setEnabled(false) }
+                            Toast.makeText(context, emergencyToast, Toast.LENGTH_LONG).show()
+                        },
+                        colors = ButtonDefaults.textButtonColors(contentColor = CyravaColors.Red),
                     ) {
-                        Text(actionLabel, fontWeight = FontWeight.Bold)
-                    }
-                    if (enabled && s != null) {
-                        val emergencyToast = stringResource(R.string.home_emergency_toast)
-                        OutlinedButton(
-                            onClick = {
-                                val service = CyravaAccessibilityService.instance
-                                if (service != null) service.emergencyStop() else scope.launch { app.settings.setEnabled(false) }
-                                Toast.makeText(context, emergencyToast, Toast.LENGTH_LONG).show()
-                            },
-                            shape = RoundedCornerShape(16.dp),
-                            border = BorderStroke(1.dp, CyravaColors.Red.copy(alpha = 0.7f)),
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = CyravaColors.Red),
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Icon(painterResource(R.drawable.ic_stop), contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text(stringResource(R.string.home_emergency), fontWeight = FontWeight.SemiBold)
-                        }
+                        Icon(painterResource(R.drawable.ic_stop), contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(stringResource(R.string.home_emergency), style = MaterialTheme.typography.labelLarge)
                     }
                 }
             }
         }
 
-        // --- Chiffres clés (historique réel uniquement) -----------------------------------
+        // --- Trois chiffres clés (historique réel uniquement) ------------------------------------
         item(key = "chiffres") {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                 StatTile(
-                    // Refus réussis = vérifiés + faits avec le bouton du site ; le détail reste dans
-                    // « Activité » (« N refus vérifié(s) · M refusé(s) avec le bouton du site »).
-                    value = "${dashboard.all.verified + dashboard.all.unverified}",
-                    label = stringResource(R.string.home_tile_refusals),
-                    accent = CyravaColors.Green,
-                    icon = R.drawable.ic_check,
+                    value = "${dashboard.all.total - dashboard.all.observed}",
+                    label = stringResource(R.string.home_tile_windows),
+                    accent = scheme.primary,
+                    modifier = Modifier.weight(1f),
+                )
+                // Seulement les refus observés (interrupteurs vus désactivés) : jamais les refus non vérifiables.
+                StatTile(
+                    value = "${dashboard.all.verified}",
+                    label = stringResource(R.string.home_tile_verified),
+                    accent = scheme.tertiary,
                     modifier = Modifier.weight(1f),
                 )
                 StatTile(
-                    value = "${dashboard.week.total}",
-                    label = stringResource(R.string.home_tile_week),
-                    accent = MaterialTheme.colorScheme.primary,
-                    icon = R.drawable.ic_history,
+                    value = "$handedOver",
+                    label = stringResource(R.string.home_tile_handover),
+                    accent = scheme.onSurface,
                     modifier = Modifier.weight(1f),
-                )
-                StatTile(
-                    value = "$count",
-                    label = stringResource(R.string.home_tile_apps),
-                    accent = CyravaColors.Gold,
-                    icon = R.drawable.ic_apps,
-                    modifier = Modifier.weight(1f).clickable(onClickLabel = stringResource(R.string.home_no_apps_action), onClick = onOpenApps),
                 )
             }
         }
 
-        // --- À régler (seulement ce qui manque) -------------------------------------------
-        item(key = "reglages-systeme") {
-            SectionCard(
-                title = if (pending.isEmpty()) stringResource(R.string.home_ready) else stringResource(R.string.home_todo, pending.size),
-                icon = if (pending.isEmpty()) R.drawable.ic_check else R.drawable.ic_warning,
-                tone = if (pending.isEmpty()) CardTone.OK else CardTone.NORMAL,
-            ) {
-                ChecklistRow(
-                    title = stringResource(R.string.home_a11y_t),
-                    detail = when {
-                        running -> stringResource(R.string.home_a11y_on)
-                        a11yEnabled -> stringResource(R.string.home_a11y_stopped)
-                        else -> stringResource(R.string.home_a11y_off)
-                    },
-                    ok = running,
-                    actionLabel = if (running) null else stringResource(R.string.home_a11y_action),
-                    onAction = { openAccessibility() },
+        // --- Profil (même réglage que Réglages › Profil de refus) ---------------------------------
+        item(key = "profil") {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                SectionLabel(stringResource(R.string.home_profile_label))
+                SegmentedChoice(
+                    options = Policy.entries.map { it to it.text() },
+                    selected = s?.policy,
+                    onSelect = { p -> scope.launch { app.settings.setPolicy(p) } },
+                    enabled = s != null,
                 )
-                ChecklistRow(
-                    title = stringResource(R.string.home_apps_t),
-                    detail = if (count == 0) stringResource(R.string.home_apps_none) else stringResource(R.string.home_apps_n, count),
-                    ok = count > 0,
-                    actionLabel = if (count == 0) stringResource(R.string.home_apps_choose) else stringResource(R.string.home_apps_edit),
-                    onAction = onOpenApps,
-                )
-                ChecklistRow(
-                    title = stringResource(R.string.home_battery_t),
-                    detail = if (batteryOk) stringResource(R.string.home_battery_ok) else stringResource(R.string.home_battery_ko),
-                    ok = batteryOk,
-                    actionLabel = if (batteryOk) null else stringResource(R.string.home_battery_action),
-                    onAction = { SystemStatus.requestIgnoreBatteryOptimizations(context) },
-                )
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    ChecklistRow(
-                        title = stringResource(R.string.home_notif_t),
-                        detail = if (notifOk) stringResource(R.string.home_notif_ok) else stringResource(R.string.home_notif_ko),
-                        ok = notifOk,
-                        actionLabel = if (notifOk) null else stringResource(R.string.home_notif_action),
-                        onAction = { notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) },
-                    )
+            }
+        }
+
+        // --- À régler (seulement s'il manque quelque chose) ---------------------------------------
+        if (s != null && pending.isNotEmpty()) {
+            item(key = "reglages-systeme") {
+                SectionCard(
+                    title = stringResource(R.string.home_todo, pending.size),
+                    icon = R.drawable.ic_warning,
+                ) {
+                    if (!running) {
+                        ChecklistRow(
+                            title = stringResource(R.string.home_a11y_t),
+                            detail = if (a11yEnabled) stringResource(R.string.home_a11y_stopped) else stringResource(R.string.home_a11y_off),
+                            ok = false,
+                            actionLabel = stringResource(R.string.home_a11y_action),
+                            onAction = { openAccessibility() },
+                        )
+                    }
+                    if (count == 0) {
+                        ChecklistRow(
+                            title = stringResource(R.string.home_apps_t),
+                            detail = stringResource(R.string.home_apps_none),
+                            ok = false,
+                            actionLabel = stringResource(R.string.home_apps_choose),
+                            onAction = onOpenApps,
+                        )
+                    }
+                    if (!batteryOk) {
+                        ChecklistRow(
+                            title = stringResource(R.string.home_battery_t),
+                            detail = stringResource(R.string.home_battery_ko),
+                            ok = false,
+                            actionLabel = stringResource(R.string.home_battery_action),
+                            onAction = { SystemStatus.requestIgnoreBatteryOptimizations(context) },
+                        )
+                    }
+                    if (!notifOk && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        ChecklistRow(
+                            title = stringResource(R.string.home_notif_t),
+                            detail = stringResource(R.string.home_notif_ko),
+                            ok = false,
+                            actionLabel = stringResource(R.string.home_notif_action),
+                            onAction = { notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) },
+                        )
+                    }
                 }
             }
         }
@@ -348,35 +378,63 @@ fun HomeScreen(padding: PaddingValues, onOpenApps: () -> Unit, onOpenHistory: ()
             item(key = "parametres-restreints") { RestrictedSettingsGuide() }
         }
 
-        // --- Activité réelle ----------------------------------------------------------------
-        item(key = "activite") {
-            SectionCard(title = stringResource(R.string.home_activity), icon = R.drawable.ic_history) {
-                if (dashboard.all.total == 0) {
+        // --- Dernières actions ----------------------------------------------------------------
+        item(key = "derniers") {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    SectionLabel(stringResource(R.string.home_recent), Modifier.weight(1f))
+                    if (entries.isNotEmpty()) {
+                        TextButton(onClick = onOpenHistory) { Text(stringResource(R.string.home_see_all_short)) }
+                    }
+                }
+                if (entries.isEmpty()) {
                     BodyText(stringResource(R.string.home_activity_empty))
                 } else {
-                    StatLine(stringResource(R.string.home_today), dashboard.today)
-                    StatLine(stringResource(R.string.home_7days), dashboard.week)
-                    StatLine(stringResource(R.string.home_all), dashboard.all)
-                    WeekChart(dashboard.days)
-                }
-            }
-        }
-
-        // --- Derniers événements ------------------------------------------------------------
-        if (entries.isNotEmpty()) {
-            item(key = "derniers") {
-                SectionCard(title = stringResource(R.string.home_latest), icon = R.drawable.ic_info) {
-                    entries.take(3).forEachIndexed { i, e ->
-                        if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-                        HistoryRow(e, horizontalPadding = 0.dp)
-                    }
-                    TextButton(onClick = onOpenHistory) { Text(stringResource(R.string.home_see_all)) }
+                    entries.take(3).forEach { e -> RecentRow(e, onClick = onOpenHistory) }
                 }
             }
         }
 
         // --- Conseils ------------------------------------------------------------------------
         item(key = "conseils") { TipsCard() }
+    }
+}
+
+/** Ligne compacte « Dernières actions » : bouclier coloré selon le résultat, appli, résultat, heure. */
+@Composable
+private fun RecentRow(e: LogEntry, onClick: () -> Unit) {
+    val res = LocalResources.current
+    val color = statusColor(e.status)
+    val zone = ZoneId.systemDefault()
+    val at = Instant.ofEpochMilli(e.time).atZone(zone)
+    val locale = LocalConfiguration.current.locales.get(0)
+    val time = if (at.toLocalDate() == LocalDate.now(zone)) {
+        at.format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale))
+    } else {
+        at.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT).withLocale(locale))
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .clickable(onClickLabel = stringResource(R.string.home_see_all), onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            painterResource(R.drawable.ic_shield),
+            contentDescription = e.status.text(),
+            tint = color,
+            modifier = Modifier.size(18.dp),
+        )
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            Text(e.appName, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(e.summaryText(res), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
+        }
+        Spacer(Modifier.width(8.dp))
+        Text(time, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -408,108 +466,6 @@ private fun TipsCard() {
         }
     }
 }
-
-@Composable
-private fun StatLine(title: String, s: PeriodStats) {
-    val parts = buildList {
-        add(stringResource(R.string.stat_verified, s.verified))
-        if (s.unverified > 0) add(stringResource(R.string.stat_unverified, s.unverified))
-        if (s.partial > 0) add(stringResource(R.string.stat_partial, s.partial))
-        if (s.impossible > 0) add(stringResource(R.string.stat_impossible, s.impossible))
-        if (s.observed > 0) add(stringResource(R.string.stat_observed, s.observed))
-        if (s.interrupted > 0) add(stringResource(R.string.stat_interrupted, s.interrupted))
-    }
-    Column {
-        Text(title, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
-        Text(parts.joinToString(" · "), style = MaterialTheme.typography.bodyMedium)
-    }
-}
-
-/** Histogramme empilé des 7 derniers jours (refus vérifiés, non vérifiables, partiels, impossibles). */
-@Composable
-private fun WeekChart(days: List<DayStats>) {
-    val scheme = MaterialTheme.colorScheme
-    val max = days.maxOf { it.stats.verified + it.stats.unverified + it.stats.partial + it.stats.impossible }.coerceAtLeast(1)
-    val barMax: Dp = 80.dp
-    val locale = currentLocale()
-    val dayLines = days.map { d ->
-        stringResource(
-            R.string.chart_day,
-            dayName(d.date, locale),
-            d.stats.verified,
-            d.stats.unverified,
-            d.stats.partial,
-            d.stats.impossible,
-        )
-    }
-    val description = stringResource(R.string.chart_desc, dayLines.joinToString(" ; "))
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .padding(top = 8.dp)
-            .semantics(mergeDescendants = true) { contentDescription = description },
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .height(barMax + 18.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.Bottom,
-        ) {
-            days.forEach { d ->
-                val total = d.stats.verified + d.stats.unverified + d.stats.partial + d.stats.impossible
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    if (total > 0) Text("$total", style = MaterialTheme.typography.labelSmall)
-                    Bar(barMax * (d.stats.impossible.toFloat() / max), scheme.error)
-                    Bar(barMax * (d.stats.partial.toFloat() / max), scheme.tertiary)
-                    Bar(barMax * (d.stats.unverified.toFloat() / max), scheme.secondary)
-                    Bar(barMax * (d.stats.verified.toFloat() / max), scheme.primary)
-                    if (total == 0) Bar(2.dp, scheme.outlineVariant)
-                }
-            }
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-            days.forEach { d -> Text(dayName(d.date, locale), style = MaterialTheme.typography.labelSmall) }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Legend(stringResource(R.string.legend_verified), scheme.primary)
-            Legend(stringResource(R.string.legend_unverified), scheme.secondary)
-            Legend(stringResource(R.string.legend_partial), scheme.tertiary)
-            Legend(stringResource(R.string.legend_impossible), scheme.error)
-        }
-    }
-}
-
-@Composable
-private fun Bar(height: Dp, color: Color) {
-    if (height <= 0.dp) return
-    Box(
-        Modifier
-            .width(18.dp)
-            .height(height)
-            .background(color, RoundedCornerShape(3.dp)),
-    )
-}
-
-@Composable
-private fun Legend(label: String, color: Color) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(
-            Modifier
-                .size(10.dp)
-                .background(color, RoundedCornerShape(2.dp)),
-        )
-        Spacer(Modifier.width(4.dp))
-        Text(label, style = MaterialTheme.typography.labelSmall)
-    }
-}
-
-private fun dayName(date: LocalDate, locale: Locale): String = date.dayOfWeek.getDisplayName(TextStyle.SHORT, locale)
-
-/** Langue réellement affichée par l'appli (celle choisie dans Réglages › Langue). */
-@Composable
-private fun currentLocale(): Locale = LocalConfiguration.current.locales.get(0)
 
 @Composable
 private fun RestrictedSettingsGuide() {

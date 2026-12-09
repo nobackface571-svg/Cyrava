@@ -1,8 +1,6 @@
 package fr.cyrava.ui
 
-import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -15,15 +13,20 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -31,41 +34,59 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import fr.cyrava.R
 
-/** Couleurs de marque CYRAVA, identiques en thème clair et sombre (carte héros, bouton central). */
+/** Couleurs de marque CYRAVA (icône : bleu électrique et or), identiques en thème clair et sombre. */
 object CyravaColors {
     val Night = Color(0xFF03070F)
-    val Navy = Color(0xFF071A2C)
-    val Deep = Color(0xFF0C2A44)
+    val Navy = Color(0xFF061128)
+    val Deep = Color(0xFF0C2A55)
     val Cyan = Color(0xFF3FC3FF)
     val Gold = Color(0xFFF2C25A)
     val Green = Color(0xFF4ADE9B)
     val Red = Color(0xFFFF6B6B)
-    val Text = Color(0xFFEFF7FB)
-    val TextMuted = Color(0xFFA9BFCD)
-
-    /** Dégradé de fond de la carte principale. */
-    val heroBrush: Brush
-        get() = Brush.verticalGradient(listOf(Deep, Navy, Night))
+    val Text = Color(0xFFE8F1FF)
+    val TextMuted = Color(0xFF9FB3D4)
 }
+
+/** Vrai quand le thème affiché est sombre (fond de la maquette). */
+@Composable
+fun isCyravaDark(): Boolean = MaterialTheme.colorScheme.background.luminance() < 0.5f
+
+/**
+ * Calque plein écran posé au-dessus de toute l'appli, barre d'onglets comprise (animation de mise à jour
+ * du Centre de diagnostic). Fourni par [MainScreen] ; null ailleurs.
+ */
+val LocalFullScreenLayer = staticCompositionLocalOf<MutableState<(@Composable () -> Unit)?>?> { null }
 
 /** État de protection affiché sur l'accueil, dans l'ordre de priorité des problèmes. */
 enum class ProtectionState(@StringRes val titleRes: Int, val accent: Color) {
@@ -73,31 +94,104 @@ enum class ProtectionState(@StringRes val titleRes: Int, val accent: Color) {
     SERVICE_OFF(R.string.home_state_off, CyravaColors.Red),
     SERVICE_STOPPED(R.string.home_state_stopped, CyravaColors.Red),
     NO_APPS(R.string.home_state_no_apps, CyravaColors.Gold),
-    PAUSED(R.string.home_state_paused, CyravaColors.Gold),
-    ACTIVE(R.string.home_state_active, CyravaColors.Green),
+    PAUSED(R.string.home_state_paused, CyravaColors.TextMuted),
+    ACTIVE(R.string.home_state_active, CyravaColors.Cyan),
 }
 
 /**
- * Grand bouton circulaire façon VPN : halo animé quand la protection est active.
- * [onClick] déclenche l'action principale de l'état affiché (activer, reprendre, mettre en pause…).
+ * Fond de toutes les pages : halo bleu nuit en haut de l'écran (maquette du 09/12/2026).
+ * En thème clair, fond uni du thème.
  */
 @Composable
-fun ProtectionOrb(
+fun CyravaBackdrop(modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
+    val dark = isCyravaDark()
+    val base = MaterialTheme.colorScheme.background
+    Box(
+        modifier = modifier.drawBehind {
+            drawRect(base)
+            if (dark) {
+                drawRect(
+                    Brush.radialGradient(
+                        0f to CyravaColors.Deep,
+                        0.45f to CyravaColors.Navy,
+                        1f to CyravaColors.Night.copy(alpha = 0f),
+                        center = Offset(size.width / 2f, 0f),
+                        radius = size.maxDimension * 0.8f,
+                    ),
+                )
+            }
+        },
+        content = content,
+    )
+}
+
+/** Titre de marque : capitales très grasses et espacées, en or (police du téléphone). */
+@Composable
+fun BrandTitle(
+    text: String,
+    modifier: Modifier = Modifier,
+    fontSize: TextUnit = 19.sp,
+    letterSpacing: TextUnit = 2.sp,
+    color: Color = MaterialTheme.colorScheme.tertiary,
+    textAlign: TextAlign = TextAlign.Start,
+) {
+    Text(
+        text.uppercase(),
+        modifier = modifier,
+        fontFamily = FontFamily.SansSerif,
+        fontWeight = FontWeight.Black,
+        fontSize = fontSize,
+        letterSpacing = letterSpacing,
+        color = color,
+        textAlign = textAlign,
+    )
+}
+
+/** Emblème CYRAVA (phénix, bouclier et œil) arrondi, avec un léger halo bleu. */
+@Composable
+fun CyravaEmblem(size: Dp, modifier: Modifier = Modifier, decorative: Boolean = false) {
+    val glow = MaterialTheme.colorScheme.primary
+    val corner = size * 0.27f
+    Image(
+        painter = painterResource(R.drawable.cyrava_emblem),
+        contentDescription = if (decorative) null else stringResource(R.string.emblem),
+        contentScale = ContentScale.Crop,
+        modifier = modifier
+            .size(size)
+            .drawBehind {
+                val spread = 3.dp.toPx()
+                drawRoundRect(
+                    color = glow.copy(alpha = 0.35f),
+                    topLeft = Offset(-spread, -spread),
+                    size = Size(this.size.width + 2 * spread, this.size.height + 2 * spread),
+                    cornerRadius = CornerRadius(corner.toPx() + spread),
+                )
+            }
+            .clip(RoundedCornerShape(corner)),
+    )
+}
+
+/**
+ * Grand emblème de l'accueil : anneau lumineux (couleur de l'état), anneau doré en pointillés, logo au centre.
+ * Le halo respire seulement quand la protection tourne vraiment. [onClick] déclenche l'action principale.
+ */
+@Composable
+fun EmblemOrb(
     state: ProtectionState,
     actionLabel: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    size: Dp = 210.dp,
+    size: Dp = 196.dp,
 ) {
-    val accent = state.accent
-    val transition = rememberInfiniteTransition(label = "orbe")
-    val pulse by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(durationMillis = 2600, easing = LinearEasing), RepeatMode.Restart),
-        label = "onde",
-    )
     val active = state == ProtectionState.ACTIVE
+    val ring = if (state == ProtectionState.PAUSED) Color(0xFF33415C) else state.accent
+    val gold = CyravaColors.Gold
+    val breath by rememberInfiniteTransition(label = "halo").animateFloat(
+        initialValue = 0.55f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(durationMillis = 1600), RepeatMode.Reverse),
+        label = "halo",
+    )
     val title = stringResource(state.titleRes)
     Box(
         modifier = modifier
@@ -108,138 +202,123 @@ fun ProtectionOrb(
         contentAlignment = Alignment.Center,
     ) {
         Canvas(Modifier.fillMaxSize()) {
-            val radius = this.size.minDimension / 2f
-            // Ondes qui s'éloignent : uniquement quand la protection tourne vraiment.
-            if (active) {
-                for (i in 0 until 3) {
-                    val p = (pulse + i / 3f) % 1f
-                    drawCircle(
-                        color = accent.copy(alpha = (1f - p) * 0.32f),
-                        radius = radius * (0.52f + 0.46f * p),
-                        style = Stroke(width = 2.dp.toPx()),
-                    )
-                }
-            } else {
-                drawCircle(
-                    color = accent.copy(alpha = 0.18f),
-                    radius = radius * 0.92f,
-                    style = Stroke(width = 1.dp.toPx()),
-                )
-            }
-            // Halo lumineux.
+            val r = this.size.minDimension / 2f
+            val glow = if (active) breath else 0.35f
+            // Halo diffus, puis anneau net.
             drawCircle(
                 brush = Brush.radialGradient(
-                    colors = listOf(accent.copy(alpha = if (active) 0.34f else 0.18f), Color.Transparent),
+                    0.62f to Color.Transparent,
+                    0.86f to ring.copy(alpha = 0.40f * glow),
+                    1f to Color.Transparent,
                     center = center,
-                    radius = radius * 0.82f,
+                    radius = r,
                 ),
-                radius = radius * 0.82f,
+                radius = r,
             )
-            // Disque central.
+            drawCircle(color = ring, radius = r - 12.dp.toPx(), style = Stroke(width = 2.dp.toPx()))
             drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(CyravaColors.Deep, CyravaColors.Night),
-                    center = center,
-                    radius = radius * 0.5f,
+                color = gold.copy(alpha = 0.55f),
+                radius = r - 24.dp.toPx(),
+                style = Stroke(
+                    width = 1.dp.toPx(),
+                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx())),
                 ),
-                radius = radius * 0.5f,
             )
-            drawCircle(color = accent, radius = radius * 0.5f, style = Stroke(width = 3.dp.toPx()))
         }
-        Icon(
-            painter = painterResource(R.drawable.ic_shield),
+        Image(
+            painter = painterResource(R.drawable.cyrava_emblem),
             contentDescription = null,
-            tint = accent,
-            modifier = Modifier.size(size * 0.26f),
+            contentScale = ContentScale.Crop,
+            modifier = Modifier
+                .size(size * 0.66f)
+                .alpha(if (active || state == ProtectionState.LOADING) 1f else 0.45f)
+                .clip(CircleShape),
         )
     }
 }
 
-/** Pastille d'état : point coloré + texte court. */
+/** Sélecteur à segments façon maquette : l'option choisie est encadrée d'or. */
 @Composable
-fun StatusPill(text: String, color: Color, modifier: Modifier = Modifier) {
+fun <T> SegmentedChoice(
+    options: List<Pair<T, String>>,
+    selected: T?,
+    onSelect: (T) -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val gold = scheme.tertiary
     Row(
         modifier = modifier
-            .clip(RoundedCornerShape(50))
-            .background(color.copy(alpha = 0.14f))
-            .border(1.dp, color.copy(alpha = 0.45f), RoundedCornerShape(50))
-            .padding(horizontal = 12.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(scheme.surfaceContainerLowest)
+            .border(1.dp, scheme.primary.copy(alpha = 0.22f), RoundedCornerShape(14.dp))
+            .padding(4.dp)
+            .selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Box(Modifier.size(8.dp).clip(CircleShape).background(color))
-        Spacer(Modifier.width(8.dp))
-        Text(text, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = color)
+        options.forEach { (value, label) ->
+            val on = value == selected
+            val shape = RoundedCornerShape(10.dp)
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 44.dp)
+                    .clip(shape)
+                    .then(if (on) Modifier.background(gold.copy(alpha = 0.14f)).border(1.dp, gold, shape) else Modifier)
+                    .selectable(selected = on, enabled = enabled, role = Role.RadioButton, onClick = { onSelect(value) })
+                    .padding(horizontal = 4.dp, vertical = 6.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    label,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (on) gold else scheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                )
+            }
+        }
     }
 }
 
 /** Tuile chiffrée : grand nombre, libellé dessous. Les nombres viennent toujours de l'historique réel. */
 @Composable
-fun StatTile(
-    value: String,
-    label: String,
-    accent: Color,
-    modifier: Modifier = Modifier,
-    @DrawableRes icon: Int? = null,
-) {
+fun StatTile(value: String, label: String, accent: Color, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(14.dp))
             .background(scheme.surfaceContainerLow)
-            .border(1.dp, scheme.outlineVariant.copy(alpha = 0.5f), RoundedCornerShape(20.dp))
-            .padding(horizontal = 14.dp, vertical = 14.dp)
+            .border(1.dp, scheme.primary.copy(alpha = 0.28f), RoundedCornerShape(14.dp))
+            .padding(horizontal = 8.dp, vertical = 10.dp)
             .semantics(mergeDescendants = true) {},
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        if (icon != null) {
-            Box(
-                Modifier.size(30.dp).clip(RoundedCornerShape(10.dp)).background(accent.copy(alpha = 0.16f)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(painterResource(icon), contentDescription = null, tint = accent, modifier = Modifier.size(17.dp))
-            }
-        }
-        Text(value, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold, color = scheme.onSurface)
-        Text(label, style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant, maxLines = 2)
+        Text(value, fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Black, fontSize = 22.sp, color = accent)
+        Spacer(Modifier.height(2.dp))
+        Text(
+            label,
+            style = MaterialTheme.typography.labelSmall,
+            color = scheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
+        )
     }
 }
 
-/** Emblème CYRAVA (phénix, bouclier et œil) arrondi avec liseré doré. Image PNG vérifiée. */
+/** Petit intitulé de section (capitales espacées, gris bleuté). */
 @Composable
-fun CyravaEmblem(size: Dp, modifier: Modifier = Modifier) {
-    Image(
-        painter = painterResource(R.drawable.cyrava_emblem),
-        contentDescription = stringResource(R.string.emblem),
-        contentScale = ContentScale.Crop,
-        modifier = modifier
-            .size(size)
-            .clip(RoundedCornerShape(size * 0.3f))
-            .border(1.dp, CyravaColors.Gold.copy(alpha = 0.7f), RoundedCornerShape(size * 0.3f)),
+fun SectionLabel(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text.uppercase(),
+        modifier = modifier,
+        style = MaterialTheme.typography.labelSmall,
+        letterSpacing = 2.sp,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
-}
-
-/** En-tête de marque : emblème, nom, signature. */
-@Composable
-fun CyravaBrandHeader(modifier: Modifier = Modifier, trailing: @Composable () -> Unit = {}) {
-    Row(modifier = modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        CyravaEmblem(size = 40.dp)
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Text(
-                "CYRAVA",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Black,
-                color = MaterialTheme.colorScheme.onBackground,
-            )
-            Text(
-                "DIGITAL PRIVACY",
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.primary,
-            )
-        }
-        trailing()
-    }
 }
 
 /** Ligne de la liste « À régler » : icône d'état, texte, action. */
@@ -252,7 +331,7 @@ fun ChecklistRow(
     actionLabel: String? = null,
     onAction: () -> Unit = {},
 ) {
-    val color = if (ok) CyravaColors.Green else MaterialTheme.colorScheme.tertiary
+    val color = if (ok) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.tertiary
     Row(modifier = modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
         Box(
             Modifier.padding(top = 2.dp).size(26.dp).clip(CircleShape).background(color.copy(alpha = 0.16f)),
@@ -276,17 +355,4 @@ fun ChecklistRow(
             }
         }
     }
-}
-
-/** Texte centré clair, pour la carte héros sombre. */
-@Composable
-fun HeroText(text: String, muted: Boolean = false, big: Boolean = false) {
-    Text(
-        text,
-        style = if (big) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.bodyMedium,
-        fontWeight = if (big) FontWeight.ExtraBold else FontWeight.Normal,
-        color = if (muted) CyravaColors.TextMuted else CyravaColors.Text,
-        textAlign = TextAlign.Center,
-        modifier = Modifier.fillMaxWidth(),
-    )
 }
