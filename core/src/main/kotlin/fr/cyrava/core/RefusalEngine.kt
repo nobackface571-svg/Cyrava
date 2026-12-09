@@ -1227,6 +1227,7 @@ class RefusalEngine(
                 if (key !in s.doneKeys && (s.noEffect[key] ?: 0) < MAX_NO_EFFECT) {
                     deferClosingOnPartial(s)?.let { return it }
                     s.closedByRefusal = false
+                    s.clickedKinds += ButtonKind.CONFIRM
                     return act(
                         s, a,
                         listOf(Op.Click(ClickTarget.Node(node), label, isToggle = false, selectionConfirm = true, allowTapFallback = false)),

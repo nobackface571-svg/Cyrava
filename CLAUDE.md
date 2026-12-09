@@ -21,6 +21,7 @@ Règles du projet et répartition des rôles (Claude uniquement depuis le 20/11/
 - L'appli ne clique **jamais** sur une acceptation, un achat ou un abonnement. En cas de doute,
   elle ne clique sur rien.
   Seule exception, validée par le propriétaire le 18/11/2026 : « Autoriser la sélection » (formule exacte, fixée dans le code) quand tous les interrupteurs ont été vus et sont refusés (`core/.../SelectionConfirm.kt`).
+  Étendue le 09/12/2026 par le propriétaire, aux mêmes conditions, à « Accepter les choix » / « Accepter la sélection » (formules exactes du même fichier). Jamais « Tout accepter ».
 - Un fichier de règles importé ne doit jamais pouvoir introduire une acceptation
   (`core/.../RulesValidator.kt`), et rien de ce qu'il contient n'est exécuté.
 - Seules les applis cochées sont lues ; les champs de saisie et de mot de passe jamais ; le texte
