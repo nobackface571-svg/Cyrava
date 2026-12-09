@@ -158,7 +158,7 @@ fun UpdateIntroOverlay(
     val flap by rememberInfiniteTransition(label = "ailes").animateFloat(
         initialValue = -1f,
         targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(durationMillis = 240, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        animationSpec = infiniteRepeatable(tween(durationMillis = 420, easing = FastOutSlowInEasing), RepeatMode.Reverse),
         label = "ailes",
     )
 
@@ -328,7 +328,7 @@ fun UpdateIntroOverlay(
 }
 
 private const val MAX_LINES = 4
-private const val FLIGHT_MS = 1800
+private const val FLIGHT_MS = 3600
 
 /** Position de l'oiseau à l'instant [t] (0 = sous le bas de l'écran, 1 = sorti par le haut). */
 private fun DrawScope.flightPoint(t: Float, span: Float): Offset {
@@ -417,15 +417,29 @@ private fun DrawScope.drawLightWings(c: Offset, s: Float, flap: Float) {
     }
 }
 
-/** Flammes dorées sous le bouclier, qui ondulent pendant le vol. */
+/**
+ * Flammes sous le bouclier (or, puis orange, qui s'effacent), qui ondulent et vacillent pendant le vol.
+ * Elles partent sous la pointe du bouclier pour ne pas être cachées par l'emblème.
+ */
 private fun DrawScope.drawFlames(c: Offset, s: Float, t: Float) {
+    val orange = Color(0xFFFF8A2A)
     for (k in -2..2) {
-        val root = Offset(c.x + k * s * 0.06f, c.y + s * 0.34f)
-        val sway = sin(t * 40f + k * 1.3f) * s * 0.05f
-        val tip = Offset(c.x + k * s * 0.13f + sway, c.y + s * (0.95f - 0.10f * abs(k)))
+        val root = Offset(c.x + k * s * 0.05f, c.y + s * 0.36f)
+        val sway = sin(t * 60f + k * 1.3f) * s * 0.06f
+        val flicker = 1f + 0.18f * sin(t * 90f + k * 2.1f)
+        val tip = Offset(c.x + k * s * 0.16f + sway, c.y + s * (0.36f + (1.05f - 0.16f * abs(k)) * flicker))
+        val path = featherPath(root, tip, s * (0.10f - 0.015f * abs(k)))
+        // Lueur, puis la flamme.
+        drawPath(path, orange.copy(alpha = 0.35f), style = Stroke(width = s * 0.05f))
         drawPath(
-            featherPath(root, tip, s * 0.05f),
-            Brush.linearGradient(listOf(IntroGold, IntroGold.copy(alpha = 0f)), start = root, end = tip),
+            path,
+            Brush.linearGradient(
+                0f to IntroGold,
+                0.55f to orange,
+                1f to orange.copy(alpha = 0f),
+                start = root,
+                end = tip,
+            ),
         )
     }
 }
