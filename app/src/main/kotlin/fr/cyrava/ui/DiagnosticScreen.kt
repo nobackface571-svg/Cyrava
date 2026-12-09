@@ -23,6 +23,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -233,29 +234,47 @@ fun DiagnosticScreen(padding: PaddingValues, onBack: () -> Unit) {
             )
         }
     }
+    // Animation plein écran (09/12/2026) : posée sur le calque de MainScreen, au-dessus de la barre
+    // d'onglets, pour couvrir tout l'écran ; avant, elle s'arrêtait au-dessus des onglets.
+    val layer = LocalFullScreenLayer.current
     if (showIntro) {
-        val introChecks = listOf(
-            IntroCheck(stringResource(R.string.intro_service), ok = running),
-            IntroCheck(
-                stringResource(R.string.intro_rules),
-                ok = true,
-                value = activeRules.rules.version.toString(),
-            ),
-            IntroCheck(
-                stringResource(R.string.intro_apps),
-                ok = (settings?.monitored?.size ?: 0) > 0,
-                value = (settings?.monitored?.size ?: 0).toString(),
-            ),
-            IntroCheck(stringResource(R.string.intro_no_internet), ok = UpdateIntro.hasNoInternet(context)),
-        )
-        UpdateIntroOverlay(
-            version = version,
-            checks = introChecks,
-            onFinished = { showIntro = false },
-            modifier = Modifier.fillMaxSize().padding(padding),
-        )
+        if (layer != null) {
+            DisposableEffect(layer) {
+                layer.value = { DiagnosticIntro(version = version, onFinished = { showIntro = false }) }
+                onDispose { layer.value = null }
+            }
+        } else {
+            DiagnosticIntro(version = version, onFinished = { showIntro = false })
+        }
     }
     }
+}
+
+/** Animation de mise à jour avec les contrôles lus en direct (service, règles, applis, Internet). */
+@Composable
+private fun DiagnosticIntro(version: String, onFinished: () -> Unit) {
+    val context = LocalContext.current
+    val app = context.refusBot
+    val settings by app.settings.settings.collectAsState(initial = null)
+    val running by CyravaAccessibilityService.running.collectAsState()
+    val activeRules by app.rulesRepository.active.collectAsState()
+    val monitored = settings?.monitored?.size ?: 0
+    val introChecks = listOf(
+        IntroCheck(stringResource(R.string.intro_service), ok = running),
+        IntroCheck(
+            stringResource(R.string.intro_rules),
+            ok = true,
+            value = activeRules.rules.version.toString(),
+        ),
+        IntroCheck(stringResource(R.string.intro_apps), ok = monitored > 0, value = monitored.toString()),
+        IntroCheck(stringResource(R.string.intro_no_internet), ok = UpdateIntro.hasNoInternet(context)),
+    )
+    UpdateIntroOverlay(
+        version = version,
+        checks = introChecks,
+        onFinished = onFinished,
+        modifier = Modifier.fillMaxSize(),
+    )
 }
 
 /** Résumé technique de l'installation : aucun nom d'appli surveillée, aucun texte d'écran. */

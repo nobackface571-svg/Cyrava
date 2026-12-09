@@ -167,15 +167,14 @@ private fun SettingsMenu(padding: PaddingValues, onNavigate: (SettingsPage) -> U
         // --- Profil de refus ----------------------------------------------------------------
         item {
             SectionCard(title = stringResource(R.string.set_profile), icon = R.drawable.ic_shield) {
-                Policy.entries.forEach { p ->
-                    RadioRow(
-                        label = p.text(),
-                        detail = stringResource(p.detailRes()),
-                        selected = settings?.policy == p,
-                        enabled = settings != null,
-                        onClick = { scope.launch { app.settings.setPolicy(p) } },
-                    )
-                }
+                // Sélecteur à segments de la maquette ; l'explication du profil choisi s'affiche dessous.
+                SegmentedChoice(
+                    options = Policy.entries.map { it to it.text() },
+                    selected = settings?.policy,
+                    onSelect = { p -> scope.launch { app.settings.setPolicy(p) } },
+                    enabled = settings != null,
+                )
+                settings?.policy?.let { BodyText(stringResource(it.detailRes())) }
                 BodyText(stringResource(R.string.set_profile_note))
                 HorizontalDivider()
                 SwitchRow(
@@ -268,14 +267,12 @@ private fun SettingsMenu(padding: PaddingValues, onNavigate: (SettingsPage) -> U
         // --- Apparence ----------------------------------------------------------------------
         item {
             SectionCard(title = stringResource(R.string.set_theme), icon = R.drawable.ic_phone) {
-                ThemeMode.entries.forEach { mode ->
-                    RadioRow(
-                        label = stringResource(mode.labelRes()),
-                        selected = settings?.theme == mode,
-                        enabled = settings != null,
-                        onClick = { scope.launch { app.settings.setTheme(mode) } },
-                    )
-                }
+                SegmentedChoice(
+                    options = ThemeMode.entries.map { it to stringResource(it.labelRes()) },
+                    selected = settings?.theme,
+                    onSelect = { mode -> scope.launch { app.settings.setTheme(mode) } },
+                    enabled = settings != null,
+                )
             }
         }
 

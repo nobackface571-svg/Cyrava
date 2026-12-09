@@ -128,7 +128,7 @@ a shell am start -W -n $PKG/$CLS.MainActivity >/dev/null
 sleep 5
 texts | tee "$OUT/accueil-release.txt" | head -12
 # Accueil : un des états de la protection (première ouverture : « Protection inactive »).
-grep -qE "Protection (inactive|active|en pause)|Service arrêté|Prêt à protéger" "$OUT/accueil-release.txt"; check "release : écran d'accueil en français affiché" $?
+grep -qiE "Protection (inactive|active|en pause)|Service arrêté|Prêt à protéger" "$OUT/accueil-release.txt"; check "release : écran d'accueil en français affiché" $?
 shot 1-accueil-release
 a logcat -d -b crash | grep -q "$PKG" && check "release : aucun plantage au lancement" 1 || check "release : aucun plantage au lancement" 0
 # Haut de la barre d'onglets : libellé « Accueil » moins une marge.
@@ -189,7 +189,8 @@ for entry in "Historique|historique|refus vérifié" "Compatibilité|compatibili
   tap_match "text=\"$tab\"" && sleep 2
   texts > "$OUT/onglet-$file.txt"
   shot "3-$file"
-  grep -q "$expected" "$OUT/onglet-$file.txt" || { echo "onglet $tab : « $expected » absent"; tabs=1; }
+  # Titres de pages et de cartes en capitales depuis la maquette du 09/12/2026 : recherche sans casse.
+  grep -qi "$expected" "$OUT/onglet-$file.txt" || { echo "onglet $tab : « $expected » absent"; tabs=1; }
 done
 check "onglets Historique, Compatibilité et Réglages affichés" $tabs
 # Le diagnostic automatique est désactivé par défaut : on l'active comme le ferait l'utilisateur,
@@ -399,15 +400,15 @@ sleep 3
 tap_match 'text="Accueil"'
 sleep 3
 scroll_texts 6 > "$OUT/accueil-final.txt"
-grep -E "refus vérifié|Activité|Derniers événements" "$OUT/accueil-final.txt" | sort -u | head -8
-grep -q "refus vérifié" "$OUT/accueil-final.txt"; check "accueil : statistiques d'activité affichées" $?
+grep -iE "refus vérifié|Dernières actions" "$OUT/accueil-final.txt" | sort -u | head -8
+grep -qi "refus vérifié" "$OUT/accueil-final.txt"; check "accueil : statistiques d'activité affichées" $?
 # Retour en haut de la page : l'onglet est rouvert depuis un autre.
 tap_match 'text="Historique"'; sleep 2; tap_match 'text="Accueil"'; sleep 2
 scroll_tap 'text="Arrêt d'
 sleep 4
 shot 9-arret-urgence
 scroll_texts 3 > "$OUT/accueil-arret.txt"
-grep -q "Protection en pause" "$OUT/accueil-arret.txt"; check "arrêt d'urgence : protection mise en pause" $?
+grep -qi "Protection en pause" "$OUT/accueil-arret.txt"; check "arrêt d'urgence : protection mise en pause" $?
 
 log "Journal Android de CYRAVA"
 a logcat -d -s CYRAVA:* | tail -100 | tee "$OUT/logcat-cyrava.txt"

@@ -15,7 +15,13 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.remember
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -41,6 +47,8 @@ enum class Tab(@StringRes val label: Int, @DrawableRes val icon: Int) {
 fun MainScreen(requestedRoute: MutableState<String?>) {
     var tab by rememberSaveable { mutableStateOf(Tab.ACCUEIL) }
     var settingsPage by rememberSaveable { mutableStateOf(SettingsPage.MENU) }
+    // Calque posé au-dessus de tout (onglets compris) : animation de mise à jour du diagnostic.
+    val fullScreenLayer = remember { mutableStateOf<(@Composable () -> Unit)?>(null) }
     LaunchedEffect(requestedRoute.value) {
         when (requestedRoute.value) {
             null -> return@LaunchedEffect
@@ -50,13 +58,20 @@ fun MainScreen(requestedRoute: MutableState<String?>) {
         }
         requestedRoute.value = null
     }
+    val scheme = MaterialTheme.colorScheme
+    CompositionLocalProvider(LocalFullScreenLayer provides fullScreenLayer) {
+    CyravaBackdrop(Modifier.fillMaxSize()) {
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = Color.Transparent,
         bottomBar = {
+            // Barre d'onglets de la maquette : fond nuit, fin trait bleu en haut, onglet actif en or.
+            val line = scheme.primary.copy(alpha = 0.2f)
             NavigationBar(
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp).clip(RoundedCornerShape(24.dp)),
-                containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                contentColor = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.drawBehind {
+                    drawLine(line, Offset(0f, 0f), Offset(size.width, 0f), strokeWidth = 1.dp.toPx())
+                },
+                containerColor = scheme.surfaceContainerLowest.copy(alpha = 0.94f),
+                contentColor = scheme.onSurface,
                 tonalElevation = 0.dp,
             ) {
                 Tab.entries.forEach { t ->
@@ -71,11 +86,11 @@ fun MainScreen(requestedRoute: MutableState<String?>) {
                             fontWeight = if (tab == t) FontWeight.Bold else FontWeight.Medium,
                             maxLines = 1, overflow = TextOverflow.Ellipsis) },
                         colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                            selectedTextColor = MaterialTheme.colorScheme.primary,
-                            indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-                            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            selectedIconColor = scheme.tertiary,
+                            selectedTextColor = scheme.tertiary,
+                            indicatorColor = scheme.tertiary.copy(alpha = 0.12f),
+                            unselectedIconColor = scheme.onSurfaceVariant,
+                            unselectedTextColor = scheme.onSurfaceVariant,
                         ),
                     )
                 }
@@ -85,7 +100,8 @@ fun MainScreen(requestedRoute: MutableState<String?>) {
         when (tab) {
             Tab.ACCUEIL -> HomeScreen(padding,
                 onOpenApps = { tab = Tab.APPLICATIONS },
-                onOpenHistory = { tab = Tab.HISTORIQUE })
+                onOpenHistory = { tab = Tab.HISTORIQUE },
+                onOpenSettings = { settingsPage = SettingsPage.MENU; tab = Tab.REGLAGES })
             Tab.APPLICATIONS -> AppsScreen(padding)
             Tab.HISTORIQUE -> HistoryScreen(padding)
             Tab.COMPATIBILITE -> CompatibilityScreen(padding, onOpenDiagnostic = {
@@ -93,5 +109,9 @@ fun MainScreen(requestedRoute: MutableState<String?>) {
             })
             Tab.REGLAGES -> SettingsScreen(padding, settingsPage, onNavigate = { settingsPage = it })
         }
+    }
+    // Dessiné après le Scaffold, donc par-dessus tout l'écran, barre d'onglets comprise.
+    fullScreenLayer.value?.invoke()
+    }
     }
 }
