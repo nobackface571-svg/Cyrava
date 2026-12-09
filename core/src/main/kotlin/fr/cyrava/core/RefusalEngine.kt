@@ -189,6 +189,11 @@ data class Outcome(
      * fichier de diagnostic, jamais copié dans l'historique (règle de confidentialité).
      */
     val controlIssues: List<ControlIssue> = emptyList(),
+    /**
+     * Catégories des boutons cliqués, dans l'ordre (ouvrir les options, confirmer les choix…).
+     * Jamais le texte du bouton : seulement sa catégorie, donc rien de l'écran (règle de confidentialité).
+     */
+    val clickedButtons: List<ButtonKind> = emptyList(),
 )
 
 /**
@@ -1597,6 +1602,7 @@ class RefusalEngine(
         // Mode prudent : une fenêtre ne se ferme (validation, refus) que sur une lecture COMPLÈTE de
         // l'écran. Sur une lecture partielle, on relit tout d'abord ; la même décision sera reprise.
         if (closing) deferClosingOnPartial(s)?.let { return it }
+        s.clickedKinds += b.kind
         if (b.kind == ButtonKind.REFUSE || b.kind == ButtonKind.GLOBAL_REJECT) s.refusalControlsActed = true
         if (b.kind == ButtonKind.CONFIRM) s.confirmClicked = true
         if (closing) s.closedByRefusal = b.kind == ButtonKind.REFUSE || b.kind == ButtonKind.GLOBAL_REJECT
@@ -1891,6 +1897,7 @@ class RefusalEngine(
                 },
                 captureTruncated = s.captureTruncated || incompleteCapture,
                 controlIssues = controlIssues,
+                clickedButtons = s.clickedKinds.toList(),
             ),
         )
     }
@@ -2008,6 +2015,8 @@ class RefusalEngine(
         /** Défilements faits pour trouver le bouton de validation, et balayage d'essai sans conteneur. */
         var confirmSearchScrolls = 0
         var confirmClicked = false
+        /** Catégories des boutons cliqués, dans l'ordre (pour l'historique, sans texte d'écran). */
+        val clickedKinds = ArrayList<ButtonKind>()
 
         /** Interrupteurs cliqués hors de l'écran, et ceux qui ont déjà eu leur second essai. */
         val offscreenTried = HashSet<String>()

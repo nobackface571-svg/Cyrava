@@ -16,7 +16,19 @@ enum class Confidence(val label: String) {
 }
 
 /** Catégories de boutons reconnus. [ACCEPT] sert uniquement à la détection : jamais cliqué. */
-enum class ButtonKind { REFUSE, OPTIONS, GLOBAL_REJECT, RADIO_REFUSE, CONFIRM, VENDOR_TAB, BACK, ACCEPT }
+enum class ButtonKind(
+    /** Nom en français pour l'historique exporté (catégorie seulement, jamais le texte de l'écran). */
+    val journalLabel: String,
+) {
+    REFUSE("refuser"),
+    OPTIONS("ouvrir les options"),
+    GLOBAL_REJECT("tout refuser"),
+    RADIO_REFUSE("choix « refuser »"),
+    CONFIRM("confirmer les choix"),
+    VENDOR_TAB("onglet ou page des partenaires"),
+    BACK("retour"),
+    ACCEPT("accepter"),
+}
 
 /** Cible concrète d'un clic, déjà validée par le garde-fou. */
 sealed interface ClickTarget {

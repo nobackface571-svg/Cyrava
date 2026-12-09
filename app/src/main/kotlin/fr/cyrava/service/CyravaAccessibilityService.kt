@@ -466,6 +466,10 @@ class CyravaAccessibilityService : AccessibilityService() {
             stateVerified = o.stateVerified,
             captureTruncated = o.captureTruncated,
             timing = timing,
+            togglesSeen = o.togglesSeen,
+            togglesAlreadyOff = o.togglesAlreadyOff,
+            togglesInitiallyOn = o.togglesInitiallyOn,
+            clickedButtons = o.clickedButtons,
         )
         journal.add(entry)
         Log.i(TAG, "${entry.packageName} : ${entry.status.label}") // sans motif : il peut citer un libellé (N5)
