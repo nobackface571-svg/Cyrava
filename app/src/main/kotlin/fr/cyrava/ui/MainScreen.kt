@@ -70,7 +70,7 @@ fun MainScreen(requestedRoute: MutableState<String?>) {
                 modifier = Modifier.drawBehind {
                     drawLine(line, Offset(0f, 0f), Offset(size.width, 0f), strokeWidth = 1.dp.toPx())
                 },
-                containerColor = scheme.surfaceContainerLowest.copy(alpha = 0.94f),
+                containerColor = scheme.surfaceContainerLowest,
                 contentColor = scheme.onSurface,
                 tonalElevation = 0.dp,
             ) {

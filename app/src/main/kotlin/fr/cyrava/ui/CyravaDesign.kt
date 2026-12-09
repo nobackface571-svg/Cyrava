@@ -1,6 +1,8 @@
 package fr.cyrava.ui
 
 import androidx.annotation.StringRes
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -49,6 +51,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
@@ -186,11 +190,32 @@ fun EmblemOrb(
     val active = state == ProtectionState.ACTIVE
     val ring = if (state == ProtectionState.PAUSED) Color(0xFF33415C) else state.accent
     val gold = CyravaColors.Gold
-    val breath by rememberInfiniteTransition(label = "halo").animateFloat(
+    // Mouvements quand la protection tourne (09/12/2026) : halo qui respire, anneau doré qui tourne,
+    // balayage radar, emblème qui flotte doucement. Tout s'arrête en pause ou si le service est coupé.
+    val motion = rememberInfiniteTransition(label = "emblème")
+    val breath by motion.animateFloat(
         initialValue = 0.55f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(tween(durationMillis = 1600), RepeatMode.Reverse),
         label = "halo",
+    )
+    val spin by motion.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(tween(durationMillis = 14000, easing = LinearEasing), RepeatMode.Restart),
+        label = "anneau",
+    )
+    val sweep by motion.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(tween(durationMillis = 3200, easing = LinearEasing), RepeatMode.Restart),
+        label = "radar",
+    )
+    val bob by motion.animateFloat(
+        initialValue = -1f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(durationMillis = 2200, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "flotte",
     )
     val title = stringResource(state.titleRes)
     Box(
@@ -216,14 +241,30 @@ fun EmblemOrb(
                 radius = r,
             )
             drawCircle(color = ring, radius = r - 12.dp.toPx(), style = Stroke(width = 2.dp.toPx()))
-            drawCircle(
-                color = gold.copy(alpha = 0.55f),
-                radius = r - 24.dp.toPx(),
-                style = Stroke(
-                    width = 1.dp.toPx(),
-                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx())),
-                ),
-            )
+            if (active) {
+                // Balayage radar sous l'anneau doré.
+                rotate(sweep) {
+                    drawCircle(
+                        brush = Brush.sweepGradient(
+                            0f to Color.Transparent,
+                            0.80f to Color.Transparent,
+                            1f to ring.copy(alpha = 0.45f),
+                            center = center,
+                        ),
+                        radius = r - 14.dp.toPx(),
+                    )
+                }
+            }
+            rotate(if (active) spin else 0f) {
+                drawCircle(
+                    color = gold.copy(alpha = 0.55f),
+                    radius = r - 24.dp.toPx(),
+                    style = Stroke(
+                        width = 1.dp.toPx(),
+                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx())),
+                    ),
+                )
+            }
         }
         Image(
             painter = painterResource(R.drawable.cyrava_emblem),
@@ -232,6 +273,14 @@ fun EmblemOrb(
             modifier = Modifier
                 .size(size * 0.66f)
                 .alpha(if (active || state == ProtectionState.LOADING) 1f else 0.45f)
+                .graphicsLayer {
+                    if (active) {
+                        translationY = bob * 3.dp.toPx()
+                        val k = 1f + 0.025f * (bob + 1f) / 2f
+                        scaleX = k
+                        scaleY = k
+                    }
+                }
                 .clip(CircleShape),
         )
     }
