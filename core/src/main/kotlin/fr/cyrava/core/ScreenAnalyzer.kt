@@ -408,6 +408,21 @@ class ScreenAnalyzer(private val rules: Rules, private val guard: SafetyGuard = 
     private fun isRadioLike(node: UiNode): Boolean =
         node.className.contains("RadioButton", ignoreCase = true) || node.webRole?.equals("radio", ignoreCase = true) == true
 
+    /**
+     * Vrai si [node] est le texte intérieur d'un bouton radio (3 niveaux au plus) qui porte lui-même un
+     * libellé lisible. Un radio sans texte propre garde son texte intérieur comme seul libellé.
+     */
+    private fun insideLabelledRadio(node: UiNode, ownTexts: Map<UiNode, List<String>>): Boolean {
+        var p = node.parent
+        var level = 0
+        while (p != null && level < RADIO_GROUP_MAX_CLIMB) {
+            if (isRadioLike(p)) return ownTexts[p].orEmpty().isNotEmpty()
+            p = p.parent
+            level++
+        }
+        return false
+    }
+
     private fun isRadioRefuse(node: UiNode): Boolean =
         (node.className.contains("RadioButton", ignoreCase = true) || node.webRole?.equals("radio", ignoreCase = true) == true) &&
             !node.isPassword && !node.isEditable && !node.isAccessibilityDataSensitive && !node.insideProtectedSubtree
@@ -895,9 +910,16 @@ class ScreenAnalyzer(private val rules: Rules, private val guard: SafetyGuard = 
                 }
             }
             val radio = isRadioRefuse(n)
+            // Essais du 10/12 (Firefox, Didomi : Free, météo, Sosh) : le petit texte « Refuser » DANS un
+            // bouton radio qui porte déjà son propre libellé (« Refuser Publicité personnalisée ») était
+            // reconnu une 2e fois comme un bouton « Refuser » à part. CYRAVA le prenait pour un refus du
+            // site : 10 clics « refuser » d'affilée, 23 s, puis « la fenêtre s'est fermée sans validation ».
+            // Ce texte n'est que l'étiquette du radio : seul le radio compte (l'acceptation reste repérée).
+            val radioLabel = !radio && insideLabelledRadio(n, allCanonTexts)
             for (canon in canonTexts[n].orEmpty()) {
                 if (TextNormalizer.wordCount(canon) > maxLabelWords) continue
                 for ((kind, phrases) in kindPhrases) {
+                    if (radioLabel && kind != ButtonKind.ACCEPT) continue
                     if (kind == ButtonKind.RADIO_REFUSE && !radio) continue
                     if (radio && kind != ButtonKind.RADIO_REFUSE && kind != ButtonKind.ACCEPT) continue
                     val p = match(

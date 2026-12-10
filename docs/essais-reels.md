@@ -155,6 +155,18 @@ Les exports JSON de diagnostic associés à ces essais ont depuis été supprim�
   dans Firefox (14 h 43, 5 interrupteurs illisibles, fenêtre laissée à l'utilisateur).
 - Captures manuelles de Firefox à 14 h 42 et 14 h 43 : prises après la fermeture de la fenêtre (page seule).
 
+### Firefox, 10/12 (18 h 37 – 18 h 47), version 1.1.0-beta.4, profil Strict
+
+Relevé à partir de l'historique exporté par l'appli (17 fenêtres) ; les fichiers de diagnostic ne sont pas publiés.
+
+- **Réussis** : 3 refus par les préférences vérifiés (Sirdata, Osano, TCF générique) ; 3 refus avec le bouton du site
+  (« non vérifiable » : OneTrust ×2, Axeptio) ; 1 mur payant reconnu.
+- **Didomi** (7 fenêtres) : 2 « Action interrompue » (jusqu'à 16 clics et 23 s), 2 « Refus partiel », 3 « Refus impossible ».
+  Constat manuel du propriétaire sur Sosh : CYRAVA est allé très vite, n'a rien désactivé et a laissé une finalité autorisée.
+- **Sourcepoint** (Prisma Media) : « à terminer à la main », validation grisée ; la page ne propose que « Refuser et s'abonner ».
+- **TCF générique** (bouton « Sauvegarder ») : 2 fois « à terminer à la main », validation grisée par le site.
+- Corrections dans la version suivante (voir le journal des versions, `Essais10DecTest`).
+
 ## Ce qui reste à faire
 
 - Refaire les mêmes sites avec la version qui suit le 22/11 et comparer les durées.

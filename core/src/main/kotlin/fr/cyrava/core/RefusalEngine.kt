@@ -1130,6 +1130,15 @@ class RefusalEngine(
                 return fallbackOr("un choix radio coché n'est pas un refus reconnu ; validation bloquée", handedOver = holdWhenUnverifiable)
             }
             if (s.radioUnverified.isNotEmpty() || s.radioAcceptSelected.isNotEmpty() || s.radioUnknown.isNotEmpty()) {
+                // Essais du 10/12 (Didomi, page des partenaires, Firefox) : « Tous les partenaires › Bloquer »
+                // cliqué, puis l'écran relu trop tôt : 11 « Bloquer » encore non sélectionnés, alors que la
+                // capture prise 13 s plus tard les montre TOUS sélectionnés. On relit donc l'écran quelques fois
+                // avant de conclure. Seulement une attente : rien n'est cliqué, rien n'est compté sans être vu.
+                if (s.radioSettleWaits < RADIO_SETTLE_WAITS) {
+                    s.radioSettleWaits++
+                    s.lastProgressAt = now
+                    return Step.Wait(RADIO_SETTLE_STEP_MS)
+                }
                 return fallbackOr(
                     "choix radio non sûrs : ${s.radioUnverified.size} « Bloquer » non sélectionné(s), ${s.radioAcceptSelected.size} « Autoriser » encore sélectionné(s), ${s.radioUnknown.size} état(s) inconnu(s) ; validation bloquée",
                 )
@@ -1210,6 +1219,11 @@ class RefusalEngine(
                 // Refus du site, pas nos choix enregistrés : jamais « vérifié » (méthode directe).
                 s.method = RefusalMethod.DIRECT
                 return click(s, a, r, closing = true, "refus (validation grisée) : « ${r.phrase} »")
+            }
+            // Mur payant caché dans les préférences (Géo / Prisma Media, 10/12) : la validation reste grisée tant
+            // qu'on n'accepte pas, et la seule autre sortie est « Refuser et s'abonner ». Rien à cliquer.
+            if (ConsentOrPay.detectDirect(a.panelRoot ?: a.root)) {
+                return finish(s, a, success = false, reason = ConsentOrPay.REASON)
             }
             backToFirstScreen(s, a)?.let { return it }
             return finish(
@@ -1950,6 +1964,8 @@ class RefusalEngine(
         /** Défilements faits pour atteindre un « Tout refuser » hors de l'écran. */
         var offscreenScrolls = 0
         val radioUnverified = HashSet<String>()
+        /** Relectures faites avant de conclure que des choix radio ne sont pas sélectionnés (10/12). */
+        var radioSettleWaits = 0
         val radioAcceptSelected = HashSet<String>()
         val radioUnknown = HashSet<String>()
         /** Interrupteurs cliqués puis relus explicitement à OFF. */
@@ -2102,6 +2118,8 @@ class RefusalEngine(
          */
         const val STATE_WAIT_MAX_MS = 5_000L
         const val STATE_WAIT_STEP_MS = 300L
+        const val RADIO_SETTLE_WAITS = 4
+        const val RADIO_SETTLE_STEP_MS = 400L
         /** Durée pendant laquelle les préférences d'une fenêtre restent jugées inutilisables (07/12). */
         const val PREFS_MEMORY_MS = 10 * 60_000L
         /** Idem pour une appli dont la fenêtre s'est perdue à l'ouverture des options (07/12). */

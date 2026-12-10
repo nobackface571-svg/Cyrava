@@ -58,7 +58,7 @@ object RulesValidator {
         "refus", "rejet", "reject", "rejeit", "recus", "rechaz", "rifiut", "declin", "deny", "denie", "deneg",
         "oppos", "oppon", "oponer", "object", "opt out", "ablehn", "verweiger", "widerspr", "weiger", "afwijz", "bezwaar",
         "desactiv", "deactiv", "deaktiv", "disattiv", "desativ", "disable", "uitschakel", "turn off", "switch off",
-        "decoch", "uncheck", "deselect", "abwahl", "bloqu", "block",
+        "decoch", "uncheck", "deselect", "abwahl", "bloqu", "block", "interdi",
         "necessa", "necesari", "notwendig", "erforderlich", "noodzakelijk", "essenti", "essenzi", "esencial", "essenci",
     )
     private val CONFIRM_STEMS = listOf(

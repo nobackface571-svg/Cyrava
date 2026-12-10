@@ -30,6 +30,17 @@ object ConsentOrPay {
     fun detect(root: UiNode): Boolean = detect(root.subtreeTexts().map(TextNormalizer::canonical))
 
     /**
+     * Seulement les formules sans ambiguïté (« Refuser et s'abonner », « Refuser et payer ») : sert dans une
+     * page de préférences, où « abonnement » et « Accepter » peuvent apparaître sans former un mur payant.
+     * Essais du 10/12 (Géo, Prisma Media, Sourcepoint) : « Enregistrer mes choix » grisé tant que les finalités
+     * « Consentement requis » ne sont pas acceptées, et « Refuser et s'abonner (1,99 €) » en haut de la page.
+     */
+    fun detectDirect(root: UiNode): Boolean {
+        val all = root.subtreeTexts().map(TextNormalizer::canonical).joinToString("  ")
+        return DIRECT.any { TextNormalizer.containsPhrase(all, it) }
+    }
+
+    /**
      * Comme [detect], mais seulement dans le voisinage des boutons d'acceptation (3 niveaux au-dessus) :
      * un lien « S'abonner » ailleurs sur une page d'actualité (Paddock GP, 20/11/2026) ne fait pas un
      * mur payant.
