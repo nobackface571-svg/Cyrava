@@ -154,34 +154,37 @@ class DidomiRadios22NovSoirTest {
         assertEquals("aucun balayage inutile", 0, app.swipes)
     }
 
-    /** Défilement bloqué, « Tout refuser » sous l'écran : il est amené à l'écran (pas cliqué à l'aveugle), puis cliqué. */
+    /** Fenêtre au défilement bloqué, avec un « Tout refuser » sous l'écran (Didomi ou autre plateforme). */
+    private class BlockedScroll(private val didomi: Boolean) : FakeApp("com.android.chrome") {
+        val on = booleanArrayOf(true, true)
+        var shown = false
+        var refusedAll = false
+        var accepted = false
+        override fun scrollIsBlocked(container: UiNode) = true
+        override fun onShowOnScreen(node: UiNode) { shown = true }
+        override fun build(): SnapshotNode = if (refusedAll) {
+            Tree.window(node("android.webkit.WebView", children = listOf(text("Article"))))
+        } else {
+            Tree.window(node("android.webkit.WebView", children = listOf(
+                node(viewId = if (didomi) "didomi-popup" else "sd-cmp", children = listOf(
+                    text("Vos choix pour nos partenaires : consentement et intérêt légitime, finalités et cookies"),
+                    Tree.group(
+                        Tree.group(text("Mesure d'audience"), Tree.switch("Mesure d'audience", checked = on[0]).onClick { on[0] = false }),
+                        Tree.group(text("Publicité ciblée"), Tree.switch("Publicité ciblée", checked = on[1]).onClick { on[1] = false }),
+                        scrollable = true,
+                    ),
+                    node("android.widget.Button", desc = if (didomi) "Refuser tout nos traitements de données et fermer" else "Tout refuser",
+                        viewId = if (didomi) "btn-toggle-disagree" else null, clickable = true, visible = shown).onClick { refusedAll = true },
+                    button("Tout accepter").onClick { accepted = true },
+                )),
+            )))
+        }
+    }
+
+    /** Défilement bloqué, « Tout refuser » sous l'écran (hors Didomi) : il est amené à l'écran (pas cliqué à l'aveugle), puis cliqué. */
     @Test
     fun `defilement impossible - le Tout refuser sous l'ecran est amene a l'ecran puis clique`() {
-        val app = object : FakeApp("com.android.chrome") {
-            val on = booleanArrayOf(true, true)
-            var shown = false
-            var refusedAll = false
-            var accepted = false
-            override fun scrollIsBlocked(container: UiNode) = true
-            override fun onShowOnScreen(node: UiNode) { shown = true }
-            override fun build(): SnapshotNode = if (refusedAll) {
-                Tree.window(node("android.webkit.WebView", children = listOf(text("Article"))))
-            } else {
-                Tree.window(node("android.webkit.WebView", children = listOf(
-                    node(viewId = "didomi-popup", children = listOf(
-                        text("Vos choix pour nos partenaires : consentement et intérêt légitime, finalités et cookies"),
-                        Tree.group(
-                            Tree.group(text("Mesure d'audience"), Tree.switch("Mesure d'audience", checked = on[0]).onClick { on[0] = false }),
-                            Tree.group(text("Publicité ciblée"), Tree.switch("Publicité ciblée", checked = on[1]).onClick { on[1] = false }),
-                            scrollable = true,
-                        ),
-                        node("android.widget.Button", desc = "Refuser tout nos traitements de données et fermer",
-                            viewId = "btn-toggle-disagree", clickable = true, visible = shown).onClick { refusedAll = true },
-                        button("Tout accepter").onClick { accepted = true },
-                    )),
-                )))
-            }
-        }
+        val app = BlockedScroll(didomi = false)
         val clock = FakeClock()
         val engine = RefusalEngine(rules) { clock.now }.apply { holdWhenUnverifiable = true; completeRefusal = true }
         val r = runEngine(app, engine, clock)
@@ -189,5 +192,21 @@ class DidomiRadios22NovSoirTest {
         assertTrue("refus non cliqué : ${r.outcome?.reason} / ${app.clickedLabels}", app.refusedAll)
         assertFalse(app.accepted)
         assertTrue(r.outcome!!.success)
+    }
+
+    /**
+     * Même fenêtre sur Didomi : depuis la demande du propriétaire du 10/12, son « Refuser tout » (qui peut garder
+     * l'intérêt légitime) n'est plus ni amené à l'écran ni cliqué ; aucun succès annoncé.
+     * (Avant le 10/12, ce cas attendait le clic sur « Refuser tout ».)
+     */
+    @Test
+    fun `defilement impossible sur Didomi - jamais le Refuser tout du site`() {
+        val app = BlockedScroll(didomi = true)
+        val clock = FakeClock()
+        val engine = RefusalEngine(rules) { clock.now }.apply { holdWhenUnverifiable = true; completeRefusal = true }
+        val r = runEngine(app, engine, clock)
+        assertFalse("« Refuser tout » cliqué : ${r.acts.map { it.description }}", app.refusedAll)
+        assertFalse(app.accepted)
+        assertFalse(r.outcome!!.success)
     }
 }

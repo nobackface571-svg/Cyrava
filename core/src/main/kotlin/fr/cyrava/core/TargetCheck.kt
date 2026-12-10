@@ -108,6 +108,65 @@ object TargetCheck {
         }
         return null
     }
+
+    /**
+     * Appui aux coordonnées ([x], [y]) sur [target] : renvoie la raison de NE PAS appuyer, ou null.
+     *
+     * Essais du 10/12 (Didomi de Free dans Firefox, 18 h 46) : Firefox annonçait certains boutons radio
+     * « Refuser » par-dessus d'AUTRES lignes (« Refuser · profils publicitaires » placé sur la ligne
+     * « Stocker des informations »), alors que leur ligne était bien plus bas. Un appui au centre aurait
+     * touché un autre choix. Sont donc refusés :
+     *  - un point hors de la cible ;
+     *  - une cible placée hors de sa propre ligne (premier parent qui a une position) : la position
+     *    annoncée n'est pas fiable ;
+     *  - tout AUTRE élément visible cliquable ou cochable qui contient le point (une autre ligne, un
+     *    « Accepter »…), et tout texte interdit par le garde-fou au point d'appui.
+     * Seuls la cible, ses descendants et ses ancêtres (qui la contiennent forcément) sont tolérés, et
+     * seulement si aucun ancêtre ne porte de texte interdit et, pour une cible qui n'agit pas elle-même,
+     * si aucun ancêtre n'est cliquable. Les éléments annoncés invisibles comptent aussi.
+     * Dans le doute (position de la ligne inconnue), aucun appui.
+     */
+    fun tapConflict(target: UiNode, x: Int, y: Int, guard: SafetyGuard): String? {
+        if (target.bounds.isEmpty || !target.bounds.contains(x, y)) return "point d'appui hors de la cible"
+        val targetActs = target.isClickable || target.isCheckable
+        val ancestors = java.util.Collections.newSetFromMap(java.util.IdentityHashMap<UiNode, Boolean>())
+        var root: UiNode = target
+        var p = target.parent
+        var lineChecked = false
+        while (p != null) {
+            ancestors.add(p)
+            if (!lineChecked && !p.bounds.isEmpty) {
+                lineChecked = true
+                if (!p.bounds.contains(x, y)) return "position de la cible incohérente avec sa ligne : appui aux coordonnées refusé"
+            }
+            // Relecture sécurité du 10/12 : un appui sur une cible qui n'agit pas elle-même remonte au premier
+            // parent cliquable (« Accepter les cookies… » qui contient « Refuser » et un autre bouton) : refusé.
+            if (!targetActs && (p.isClickable || p.isCheckable)) return "l'appui remonterait à un élément parent cliquable"
+            for (t in listOfNotNull(p.text, p.contentDescription)) {
+                if (guard.checkText(t) is SafetyGuard.Verdict.Blocked) return "texte interdit sur une ligne qui contient le point d'appui"
+            }
+            root = p
+            p = p.parent
+        }
+        // Position de la ligne inconnue : dans le doute, aucun appui.
+        if (!lineChecked) return "position de la ligne inconnue : appui aux coordonnées refusé"
+        val stack = ArrayDeque<UiNode>()
+        stack.add(root)
+        while (stack.isNotEmpty()) {
+            val n = stack.removeLast()
+            if (n === target) continue // la cible et tout son sous-arbre sont tolérés
+            // Annoncé invisible ou non : les positions et la visibilité annoncées par une page web ne sont pas
+            // fiables (Firefox, 10/12). Tout élément placé au point compte.
+            if (n !in ancestors && n.bounds.contains(x, y)) {
+                if (n.isClickable || n.isCheckable) return "un autre élément cliquable se trouve au point d'appui"
+                for (t in listOfNotNull(n.text, n.contentDescription)) {
+                    if (guard.checkText(t) is SafetyGuard.Verdict.Blocked) return "texte interdit au point d'appui"
+                }
+            }
+            stack.addAll(n.children)
+        }
+        return null
+    }
 }
 
 /** Noms des fichiers de diagnostic : uniques même pour deux captures dans la même seconde. */

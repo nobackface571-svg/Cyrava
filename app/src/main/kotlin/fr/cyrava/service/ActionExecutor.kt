@@ -117,6 +117,8 @@ class ActionExecutor(
                     val fallbackInfo = if (op.isToggle) toggleInfo else info
                     if (abstain(pkg, fallbackNode, fallbackInfo, forGesture = true, op.selectionConfirm)) return false
                     if (op.isToggle && (fallbackInfo == null || !fallbackInfo.isStillChecked())) return false
+                    // Essais du 10/12 : jamais d'appui là où une autre ligne ou un « Accepter » se trouve aussi.
+                    if (tapRefused(fallbackNode, fallbackNode.bounds.centerX, fallbackNode.bounds.centerY)) return false
                     tap(fallbackNode.bounds.centerX.toFloat(), fallbackNode.bounds.centerY.toFloat())
                 } else {
                     false
@@ -129,9 +131,18 @@ class ActionExecutor(
                     blocked.add("état de l'interrupteur non vérifiable avant geste")
                     return false
                 }
+                if (tapRefused(t.node, t.x, t.y)) return false
                 tap(t.x.toFloat(), t.y.toFloat())
             }
         }
+    }
+
+    /** Appui aux coordonnées refusé si le point peut toucher autre chose que la cible ([TargetCheck.tapConflict]). */
+    private fun tapRefused(target: UiNode, x: Int, y: Int): Boolean {
+        val reason = TargetCheck.tapConflict(target, x, y, guard) ?: return false
+        Log.w(TAG, "Appui aux coordonnées abandonné : $reason")
+        blocked.add(reason)
+        return true
     }
 
     /**

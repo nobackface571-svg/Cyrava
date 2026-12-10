@@ -355,7 +355,7 @@
     <string name="set_hold_t">Im Zweifel nicht bestätigen</string>
     <string name="set_hold">Konnten einige Kästchen nicht gelesen oder ausgeschaltet werden, berührt CYRAVA die Bestätigungsschaltfläche nicht: Es lässt das Fenster offen und sagt dir Bescheid, damit du es selbst abschließt. Aus: Es bestätigt, was es ablehnen konnte, und markiert es als „teilweise Ablehnung“.</string>
     <string name="set_full_t">Vollständige Ablehnung (langsamer)</string>
-    <string name="set_full">CYRAVA öffnet die Einstellungen der Website, auch wenn es eine Schaltfläche „Alle ablehnen“ gibt, um auch das „berechtigte Interesse“ abzulehnen und das Ergebnis zu prüfen. Rechne mit 10 bis 40 Sekunden pro Website, bis zu 2 Minuten bei einer sehr langen Partnerliste. Kann es nicht abschließen, verwendet es die Ablehnen-Schaltfläche der Website. Aus: schnelle Ablehnung.</string>
+    <string name="set_full">CYRAVA öffnet die Einstellungen der Website, auch wenn es eine Schaltfläche „Alle ablehnen“ gibt, um auch das „berechtigte Interesse“ abzulehnen und das Ergebnis zu prüfen. Rechne mit 10 bis 40 Sekunden pro Website, bis zu 2 Minuten bei einer sehr langen Partnerliste. Kann es nicht abschließen, verwendet es die Ablehnen-Schaltfläche der Website, außer bei Didomi-Fenstern: Diese werden dann dir überlassen, weil ihr „Alle ablehnen“ das berechtigte Interesse behalten kann. Aus: schnelle Ablehnung.</string>
     <string name="set_tools">Diagnose und Werkzeuge</string>
     <string name="set_diag_t">Diagnosezentrum</string>
     <string name="set_diag_0">Systemstatus, Fenstererfassung</string>
@@ -525,6 +525,9 @@
     <string name="reason_unknown_state_block">Zustand von %1$s Schalter(n) nicht angegeben; Speichern vorsichtshalber blockiert</string>
     <string name="reason_no_pref_controls">kein zugängliches Einstellungselement erkannt; Speichern vorsichtshalber blockiert</string>
     <string name="reason_confirm_greyed">Speichern-Schaltfläche von der Website ausgegraut: Eine Auswahl muss noch von Hand getroffen werden</string>
+    <string name="reason_save_greyed_didomi">Schaltfläche „Speichern“ von der Website ausgegraut: eine Auswahl ist noch von Hand zu treffen („Alle ablehnen“ nicht verwendet: es kann das berechtigte Interesse behalten)</string>
+    <string name="reason_radios_vendors_unseen">Zwecke auf „Ablehnen“, aber die Auswahl der Partner wurde nicht als gesetzt gesehen; Speichern vorsichtshalber blockiert</string>
+    <string name="reason_radios_all_refused">jeder Zweck erneut als „Ablehnen“ gelesen; keine Partnerseite im Fenster</string>
     <string name="reason_list_not_read">Auswahlliste nicht bis zum Ende gelesen (keine Zeit oder kein Scrollen mehr)</string>
     <string name="reason_vendors_not_opened">Partnerseite nicht geöffnet (keine Zeit mehr)</string>
     <string name="reason_categories_not_opened">Cookie-Kategorie(n) nicht geöffnet</string>

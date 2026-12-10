@@ -1317,6 +1317,8 @@ class ScreenAnalyzer(private val rules: Rules, private val guard: SafetyGuard = 
             depth++
         }
         if (allowTap && node.isVisibleToUser && !node.bounds.isEmpty) {
+            // Essais du 10/12 : jamais d'appui là où une autre ligne ou un autre bouton se trouve aussi.
+            if (TargetCheck.tapConflict(node, node.bounds.centerX, node.bounds.centerY, guard) != null) return null to null
             return guarded(ClickTarget.Point(node, node.bounds.centerX, node.bounds.centerY))
         }
         return null to null
