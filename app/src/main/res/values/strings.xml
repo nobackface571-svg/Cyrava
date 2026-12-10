@@ -530,6 +530,9 @@
     <string name="reason_unknown_state_block">état de %1$s interrupteur(s) non communiqué ; validation bloquée par prudence</string>
     <string name="reason_no_pref_controls">aucun contrôle de préférence accessible reconnu ; validation bloquée par prudence</string>
     <string name="reason_confirm_greyed">bouton de validation grisé par le site : un choix reste à faire à la main</string>
+    <string name="reason_save_greyed_didomi">bouton « Enregistrer » grisé par le site : un choix reste à faire à la main (« Refuser tout » non utilisé : il peut laisser les intérêts légitimes)</string>
+    <string name="reason_radios_vendors_unseen">finalités sur « Refuser », mais les choix des partenaires n\'ont pas été vus réglés ; validation bloquée par prudence</string>
+    <string name="reason_radios_all_refused">chaque finalité relue sur « Refuser » ; aucune page des partenaires dans la fenêtre</string>
     <string name="reason_list_not_read">liste des choix pas lue jusqu\'en bas (temps ou défilements épuisés)</string>
     <string name="reason_vendors_not_opened">page des partenaires non ouverte faute de temps</string>
     <string name="reason_categories_not_opened">catégorie(s) de cookies non ouverte(s)</string>

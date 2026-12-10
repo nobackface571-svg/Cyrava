@@ -70,6 +70,8 @@ private fun reasonRes(id: String): Int? = when (id) {
     "unknown_state_block" -> R.string.reason_unknown_state_block
     "no_pref_controls" -> R.string.reason_no_pref_controls
     "confirm_greyed" -> R.string.reason_confirm_greyed
+    "save_greyed_didomi" -> R.string.reason_save_greyed_didomi
+    "radios_vendors_unseen" -> R.string.reason_radios_vendors_unseen
     "list_not_read" -> R.string.reason_list_not_read
     "vendors_not_opened" -> R.string.reason_vendors_not_opened
     "categories_not_opened" -> R.string.reason_categories_not_opened
@@ -99,6 +101,7 @@ private fun reasonRes(id: String): Int? = when (id) {
     "unreadable_choices" -> R.string.reason_unreadable_choices
     "seen_on_untried" -> R.string.reason_seen_on_untried
     "master_block" -> R.string.reason_master_block
+    "radios_all_refused" -> R.string.reason_radios_all_refused
     "unverified_closed" -> R.string.reason_unverified_closed
     "direct_setting_off" -> R.string.reason_direct_setting_off
     "direct_browser_unknown" -> R.string.reason_direct_browser_unknown
@@ -137,7 +140,7 @@ fun adviceRes(e: fr.cyrava.data.LogEntry): Int? {
         "prudent", "prudent_truncated", "new_interface_prudent" -> R.string.advice_prudent
         "closed_no_confirm", "window_left", "left_truncated" -> R.string.advice_closed
         "user_pause", "emergency_stop", "rules_changed", "service_interrupted", "service_stopped" -> null
-        "long_list_hold", "doubtful_hold", "doubtful_hold_detail", "unknown_hold", "unexplored_hold", "confirm_greyed" -> R.string.advice_finish_by_hand
+        "long_list_hold", "doubtful_hold", "doubtful_hold_detail", "unknown_hold", "unexplored_hold", "confirm_greyed", "save_greyed_didomi" -> R.string.advice_finish_by_hand
         else -> when (e.status) {
             fr.cyrava.core.OutcomeStatus.PARTIAL -> R.string.advice_partial
             fr.cyrava.core.OutcomeStatus.IMPOSSIBLE,

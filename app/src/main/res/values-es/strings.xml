@@ -525,6 +525,9 @@
     <string name="reason_unknown_state_block">estado de %1$s interruptor(es) no indicado; guardado bloqueado por precaución</string>
     <string name="reason_no_pref_controls">no se ha reconocido ningún control de preferencias accesible; guardado bloqueado por precaución</string>
     <string name="reason_confirm_greyed">botón de guardar desactivado por el sitio: queda una opción por elegir a mano</string>
+    <string name="reason_save_greyed_didomi">botón «Guardar» desactivado por el sitio: queda una elección por hacer a mano («Rechazar todo» no usado: puede mantener el interés legítimo)</string>
+    <string name="reason_radios_vendors_unseen">finalidades en «Rechazar», pero no se han visto fijadas las elecciones de los socios; guardado bloqueado por precaución</string>
+    <string name="reason_radios_all_refused">cada finalidad releída en «Rechazar»; ninguna página de socios en la ventana</string>
     <string name="reason_list_not_read">lista de opciones no leída hasta el final (sin tiempo o sin desplazamientos)</string>
     <string name="reason_vendors_not_opened">página de socios no abierta (sin tiempo)</string>
     <string name="reason_categories_not_opened">categoría(s) de cookies no abierta(s)</string>

@@ -55,6 +55,8 @@ object ReasonCatalog {
         Rule("unknown_state_block", """état de $N interrupteur\(s\) non communiqué ; validation bloquée par prudence"""),
         Rule("no_pref_controls", "aucun contrôle de préférence accessible reconnu ; validation bloquée par prudence"),
         Rule("confirm_greyed", "bouton de validation grisé par le site : un choix reste à faire à la main"),
+        Rule("save_greyed_didomi", "bouton « Enregistrer » grisé par le site : un choix reste à faire à la main \\(« Refuser tout » non utilisé : il peut laisser les intérêts légitimes\\)"),
+        Rule("radios_vendors_unseen", "finalités sur « Refuser », mais les choix des partenaires n'ont pas été vus réglés ; validation bloquée par prudence"),
         // Parties non vues (seules ou suivies de la décision)
         Rule("list_not_read", """liste des choix pas lue jusqu'en bas \(temps ou défilements épuisés\)"""),
         Rule("vendors_not_opened", "page des partenaires non ouverte faute de temps"),
@@ -91,6 +93,7 @@ object ReasonCatalog {
         Rule("unreadable_choices", """$N choix « Refuser » / « Non » cliqué\(s\) dont l'appli ne publie pas l'état"""),
         Rule("seen_on_untried", """$N interrupteur\(s\) vu\(s\) activé\(s\) sans avoir pu être désactivé\(s\)"""),
         Rule("master_block", "choix global « Bloquer » vu sélectionné ; aucun interrupteur dans la fenêtre"),
+        Rule("radios_all_refused", "chaque finalité relue sur « Refuser » ; aucune page des partenaires dans la fenêtre"),
         Rule("direct_setting_off", "refus direct : réglage « Refus complet » désactivé ; l'appli ne permet pas de vérifier l'enregistrement"),
         Rule("direct_browser_unknown", "refus direct : type de fenêtre inconnu dans un navigateur, préférences non ouvertes par prudence ; l'appli ne permet pas de vérifier l'enregistrement"),
         Rule("direct_prefs_unusable", "refus direct : préférences de cette fenêtre jugées inutilisables peu avant ; l'appli ne permet pas de vérifier l'enregistrement"),

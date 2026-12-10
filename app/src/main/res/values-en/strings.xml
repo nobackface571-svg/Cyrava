@@ -525,6 +525,9 @@
     <string name="reason_unknown_state_block">state of %1$s switch(es) not reported; saving blocked as a precaution</string>
     <string name="reason_no_pref_controls">no accessible preference control recognised; saving blocked as a precaution</string>
     <string name="reason_confirm_greyed">save button greyed out by the site: a choice is left to make by hand</string>
+    <string name="reason_save_greyed_didomi">“Save” button greyed out by the site: a choice is left to make by hand (“Reject all” not used: it may keep legitimate interest)</string>
+    <string name="reason_radios_vendors_unseen">purposes on “Refuse”, but the partners\' choices were not seen set; saving blocked as a precaution</string>
+    <string name="reason_radios_all_refused">each purpose read back on “Refuse”; no partners page in the window</string>
     <string name="reason_list_not_read">list of choices not read to the bottom (out of time or scrolls)</string>
     <string name="reason_vendors_not_opened">partners page not opened (out of time)</string>
     <string name="reason_categories_not_opened">cookie category(ies) not opened</string>

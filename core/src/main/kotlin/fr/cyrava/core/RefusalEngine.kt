@@ -1019,7 +1019,7 @@ class RefusalEngine(
             if (choiceRows) {
                 (pick(s, a, ButtonKind.REFUSE) { it.isMaster && it.key !in s.doneKeys }
                     ?: pick(s, a, ButtonKind.REFUSE) { it.key !in s.doneKeys && inChoiceRow(a, it) })
-                    ?.takeUnless { itemsOnly && isGlobalRefusal(it) && it.phrase.startsWith("id:") }?.let { b ->
+                    ?.takeUnless { itemsOnly && isGlobalRefusal(it) }?.let { b ->
                     s.method = s.method ?: RefusalMethod.OPTIONS
                     s.refusalControlsActed = true
                     s.unreadableChoices++
@@ -1216,10 +1216,11 @@ class RefusalEngine(
             if (s.method == RefusalMethod.OPTIONS && s.seenToggles.isEmpty() &&
                 a.toggleStates.isEmpty() && !s.refusalControlsActed && !masterRefused && !radiosReadableAndRefused(s, a)
             ) {
-                // Finalités toutes sur « Refuser », mais page des partenaires touchée sans être vue (ou pas encore
-                // touchée) : motif exact, et ces préférences ne sont pas notées « inutilisables ».
+                // Finalités toutes sur « Refuser », mais choix des partenaires jamais vus réglés (page pas encore
+                // ouverte, touchée sans effet, ou quittée sans « Bloquer » général vu) : motif exact, et ces
+                // préférences ne sont pas notées « inutilisables ».
                 if (radiosAllRefused(a)) {
-                    return fallbackOr("finalités sur « Refuser », mais la page des partenaires n'a pas pu être lue ; validation bloquée par prudence")
+                    return fallbackOr("finalités sur « Refuser », mais les choix des partenaires n'ont pas été vus réglés ; validation bloquée par prudence")
                 }
                 // Consentmanager dans Firefox (22/11, 15 h 11) : réglages en sous-pages, rien de lisible ici.
                 // Sur cette plateforme, le refus du premier écran ne sera plus mis en attente (jusqu'au
@@ -1472,10 +1473,6 @@ class RefusalEngine(
         }
     }
 
-    /**
-     * Page de choix radio seulement (aucun interrupteur), où chaque « Refuser » lu est déjà sélectionné,
-     * aucun « Accepter » n'est sélectionné ni d'état inconnu, et aucun radio coché n'est inconnu.
-     */
     /** Finalités toutes relues sur « Refuser », dans une fenêtre sans page des partenaires (voir la validation). */
     private fun radiosReadableAndRefused(s: Session, a: ScreenAnalysis): Boolean {
         val ok = s.visitedTabs.isEmpty() && a.buttons(ButtonKind.VENDOR_TAB).isEmpty() && radiosAllRefused(a)
@@ -1483,6 +1480,10 @@ class RefusalEngine(
         return ok
     }
 
+    /**
+     * Page de choix radio seulement (aucun interrupteur), où chaque « Refuser » lu est déjà sélectionné,
+     * aucun « Accepter » n'est sélectionné ni d'état inconnu, et aucun radio coché n'est inconnu.
+     */
     private fun radiosAllRefused(a: ScreenAnalysis): Boolean {
         val refusals = a.buttons(ButtonKind.RADIO_REFUSE)
         return a.toggleStates.isEmpty() && refusals.isNotEmpty() && refusals.all { it.selected == true } &&

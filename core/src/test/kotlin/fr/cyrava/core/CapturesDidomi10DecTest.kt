@@ -109,7 +109,7 @@ class CapturesDidomi10DecTest {
     @Test
     fun `184101 et 184116 - finalites sur Refuser, page des partenaires jamais vue - ni Refuser tout ni Enregistrer`() {
         for (id in listOf("184101", "184116")) {
-            val r = check(id, OutcomeStatus.IMPOSSIBLE, "page des partenaires n'a pas pu être lue")
+            val r = check(id, OutcomeStatus.IMPOSSIBLE, "choix des partenaires n'ont pas été vus réglés")
             assertTrue("$id : page des partenaires demandée : ${r.descriptions}", r.descriptions.any { it.startsWith("onglet") })
             assertTrue("$id : « Enregistrer » jamais cliqué sans la page des partenaires : ${r.descriptions}",
                 r.clicks.none { "btn-toggle-save" in ids(it.target.guardNode) })
