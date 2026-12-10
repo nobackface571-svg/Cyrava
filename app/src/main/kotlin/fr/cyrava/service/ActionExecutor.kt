@@ -18,6 +18,7 @@ import fr.cyrava.core.SafetyGuard
 import fr.cyrava.core.ScrollSettle
 import fr.cyrava.core.TargetCheck
 import fr.cyrava.core.UiNode
+import fr.cyrava.core.labelTexts
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
@@ -181,10 +182,17 @@ class ActionExecutor(
                 }
                 // Comme dans l'instantané : rien n'est lu dans un champ de saisie ou de mot de passe.
                 if (n.isPassword || n.isEditable) return
-                val text = n.text?.toString()
-                val description = n.contentDescription?.toString()
-                text?.takeIf { it.isNotBlank() }?.let { texts.add(it) }
-                description?.takeIf { it.isNotBlank() && it != text }?.let { texts.add(it) }
+                // Même règle que l'analyse (labelTexts) : sans elle, un « Reject » nommé seulement dans la
+                // description complémentaire (GitHub, 10/12) passait pour « libellé modifié » et n'était jamais touché.
+                val supplemental = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
+                    n.supplementalDescription?.toString()
+                } else null
+                texts.addAll(
+                    labelTexts(
+                        n.text?.toString(), n.contentDescription?.toString(), supplemental,
+                        actionable = n.isClickable || n.isCheckable,
+                    ),
+                )
                 for (i in 0 until n.childCount) {
                     val child = n.getChild(i) ?: continue
                     try {

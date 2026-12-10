@@ -602,8 +602,10 @@ class RefusalEngine(
         //    session (fil XDA, 17 h 48 : les boutons « gras / souligné » de l'éditeur de réponse, 14 s de
         //    défilements et de clics alors que l'analyse disait « pas une fenêtre de consentement »).
         val afterClosing = s.closingClicks > 0 || (s.lastOp as? PendingOp.Button)?.closing == true
+        // Marqueur générique exclu (GitHub, 10/12) : le conteneur « wcpCookiePreferenceCtrl » reste dans la page une
+        // fois la fenêtre de GitHub fermée ; la page de la pull request passait encore pour la fenêtre.
         val pageNotWindow = BrowserPolicy.isBrowser(screen.packageName) && a.pageWide && !a.pageWideChoice &&
-            a.hints.none { it.startsWith("id:") }
+            !a.hasPlatformIdHint
         val realWindow = a.isConsent && !(pageNotWindow && afterClosing)
         val pageOnly = pageNotWindow && (afterClosing || (!a.isConsent && s.platform == PLATFORM_UNKNOWN))
         val consentLike = realWindow || (!pageOnly && a.hints.isNotEmpty() &&
@@ -1046,7 +1048,7 @@ class RefusalEngine(
                 val ops = batch.map {
                     Op.Click(
                         it.target!!, it.label.ifEmpty { "interrupteur" }, isToggle = true, toggleNode = it.node,
-                        allowTapFallback = !it.offscreen, offscreen = it.offscreen,
+                        allowTapFallback = !it.offscreen && !it.noTapFallback, offscreen = it.offscreen,
                     )
                 }
                 // Un lot d'interrupteurs n'est pas une « action de navigation » : il est vérifié à
@@ -1710,7 +1712,7 @@ class RefusalEngine(
         val squashed = b.target == null
         val op = Op.Click(
             b.target ?: b.hiddenTarget ?: b.stuckTarget!!, b.label, isToggle = false,
-            allowTapFallback = b.kind != ButtonKind.CONFIRM && !squashed,
+            allowTapFallback = b.kind != ButtonKind.CONFIRM && !squashed && !b.noTapFallback,
             offscreen = squashed,
         )
         return act(s, a, listOf(op), PendingOp.Button(b.key, closing), description)

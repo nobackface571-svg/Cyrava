@@ -24,6 +24,18 @@ object CaptureReplay {
         return pkg to root.assignKeys()
     }
 
+    /**
+     * Capture lue en objets modifiables (dictionnaires et listes), pour simuler la réaction d'une fenêtre :
+     * un test change un état (« checked », « enabled ») ou retire un élément, puis reconstruit l'écran avec
+     * [build].
+     */
+    @Suppress("UNCHECKED_CAST")
+    fun document(path: String): MutableMap<String, Any?> = Json(resourceText(path)).value() as MutableMap<String, Any?>
+
+    /** Écran (racine avec ses clés) d'une capture lue avec [document]. */
+    @Suppress("UNCHECKED_CAST")
+    fun build(doc: Map<String, Any?>): SnapshotNode = node(doc["root"] as Map<String, Any?>).assignKeys()
+
     fun screen(path: String): Screen {
         val (pkg, root) = load(path)
         return Screen(pkg, root)

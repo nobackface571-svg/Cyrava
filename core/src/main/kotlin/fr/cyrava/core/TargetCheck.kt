@@ -142,7 +142,10 @@ object TargetCheck {
             // Relecture sécurité du 10/12 : un appui sur une cible qui n'agit pas elle-même remonte au premier
             // parent cliquable (« Accepter les cookies… » qui contient « Refuser » et un autre bouton) : refusé.
             if (!targetActs && (p.isClickable || p.isCheckable)) return "l'appui remonterait à un élément parent cliquable"
-            for (t in listOfNotNull(p.text, p.contentDescription)) {
+            // Libellés de la ligne, avec la même règle que l'analyse (labelTexts) : la description complémentaire
+            // d'un parent non actionnable (titre de la page porté par la WebView, « Accept the invitation · GitHub »)
+            // ne bloque pas tous les appuis de la page (contre-relecture du 10/12).
+            for (t in labelTexts(p.text, p.contentDescription, p.supplementalDescription, p.isClickable || p.isCheckable)) {
                 if (guard.checkText(t) is SafetyGuard.Verdict.Blocked) return "texte interdit sur une ligne qui contient le point d'appui"
             }
             root = p
@@ -159,7 +162,9 @@ object TargetCheck {
             // fiables (Firefox, 10/12). Tout élément placé au point compte.
             if (n !in ancestors && n.bounds.contains(x, y)) {
                 if (n.isClickable || n.isCheckable) return "un autre élément cliquable se trouve au point d'appui"
-                for (t in listOfNotNull(n.text, n.contentDescription)) {
+                // Élément AU point d'appui : description complémentaire toujours lue (GitHub, 10/12 : un « Accept »
+                // n'est nommé que là) ; elle ne sert ici qu'à refuser un appui.
+                for (t in listOfNotNull(n.text, n.contentDescription, n.supplementalDescription)) {
                     if (guard.checkText(t) is SafetyGuard.Verdict.Blocked) return "texte interdit au point d'appui"
                 }
             }

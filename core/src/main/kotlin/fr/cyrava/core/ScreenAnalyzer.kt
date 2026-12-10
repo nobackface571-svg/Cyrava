@@ -82,6 +82,13 @@ data class ButtonCandidate(
      * nœud seulement, jamais d'appui aux coordonnées, garde-fou et conditions de validation inchangés.
      */
     val stuckTarget: ClickTarget? = null,
+    /**
+     * Cible d'une boîte de dialogue dont le centre est HORS de la partie visible de la boîte (sous son bord ou
+     * hors de sa zone défilante) : GitHub, 10/12, les choix « Advertising » sont annoncés visibles mais placés
+     * sous la boîte. Un appui de secours aux coordonnées toucherait la page derrière : seule l'action
+     * d'accessibilité du nœud est permise (relecture sécurité du 10/12).
+     */
+    val noTapFallback: Boolean = false,
 )
 
 /** Section repliée (accordéon) à déplier pour révéler des interrupteurs cachés. */
@@ -98,6 +105,8 @@ data class ToggleCandidate(
      * par l'action d'accessibilité du nœud, jamais par un appui aux coordonnées (21/11 au soir).
      */
     val offscreen: Boolean = false,
+    /** Hors de la partie visible d'une boîte de dialogue de cookies : pas d'appui de secours (voir [ButtonCandidate.noTapFallback]). */
+    val noTapFallback: Boolean = false,
 )
 
 /** Résultat de l'analyse d'un instantané d'écran. */
@@ -200,6 +209,12 @@ class ScreenAnalysis(
     /** Page entière : un vrai bouton de refus ou d'acceptation y est visible (une validation seule ne suffit pas). */
     val pageWideChoice: Boolean = false,
 ) {
+    /**
+     * Identifiant technique d'une plateforme précise (« didomi », « onetrust »…), pas un marqueur générique
+     * (« cookie », « consent », « gdpr », « tcf ») : sur une page entière, seul le premier prouve une fenêtre.
+     */
+    val hasPlatformIdHint: Boolean get() = hints.any { it.startsWith("id:") && it.removePrefix("id:") !in GENERIC_ID_MARKERS }
+
     /** Un libellé de commande visible, y compris ACCEPT (reconnu mais jamais actionné). */
     val hasKnownButton: Boolean get() = reachableRefusal || buttons.any {
         it.labelNode.isVisibleToUser && it.labelNode.isEnabled && !it.labelNode.bounds.isEmpty
@@ -220,7 +235,10 @@ class ScreenAnalysis(
             // Page entière (27/11) : le lien « Modifier mes préférences » d'un menu, une case du formulaire
             // (licence CC BY-SA) ou les boutons « gras / souligné » d'un éditeur ne prouvent rien. Seuls
             // l'identifiant d'une plateforme connue ou un vrai bouton de choix peuvent ouvrir une session.
-            if (pageWide) hints.any { it.startsWith("id:") } || pageWideChoice else
+            // Marqueur générique (« cookie », « consent »…) exclu ici (10/12) : sur une page GitHub, le conteneur
+            // « wcpCookiePreferenceCtrl » de la fenêtre de GitHub restait dans la page une fois la fenêtre fermée,
+            // et suffisait à traiter toute la page (une pull request qui parle de cookies) : CYRAVA la faisait défiler.
+            if (pageWide) hasPlatformIdHint || pageWideChoice else
             visibleKind(PAGE_START_KINDS) || reachableRefusal || hints.any { it.startsWith("id:") } ||
                 // Interrupteurs ou simple validation (« Enregistrer ») : seulement dans un bloc à part.
                 // Écran entier d'une appli qui parle de cookies (article, aide, réglages : 08/12) : CYRAVA
@@ -403,6 +421,11 @@ class ScreenAnalyzer(private val rules: Rules, private val guard: SafetyGuard = 
             .firstOrNull { it.isNotEmpty() }.orEmpty()
         return if (inverted(neighbour)) Inverted.NEIGHBOUR else Inverted.NONE
     }
+
+    /** Boîte de dialogue (classe Android « …Dialog », rôle web « dialog » ou « alertdialog »). */
+    private fun isDialogNode(node: UiNode): Boolean =
+        node.className.endsWith("Dialog", ignoreCase = true) ||
+            node.webRole?.let { it.equals("dialog", ignoreCase = true) || it.equals("alertdialog", ignoreCase = true) } == true
 
     /** Bouton radio (classe ou rôle web), quelle que soit sa sécurité : sert seulement au choix du mode de reconnaissance. */
     private fun isRadioLike(node: UiNode): Boolean =
@@ -710,11 +733,47 @@ class ScreenAnalyzer(private val rules: Rules, private val guard: SafetyGuard = 
                     SCROLL_EXCLUDED.none { anc.className.contains(it, ignoreCase = true) }
             }
         }
-        val evidence = allNodes.filter { localHints(it).isNotEmpty() || localAction(it) }
+        fun dialogControl(n: UiNode): Boolean {
+            if (!visible(n) || !n.isEnabled) return false
+            if (isToggle(n) || isRadioRefuse(n)) return true
+            if (!localAction(n)) return false
+            return allCanonTexts[n].orEmpty().any { label ->
+                label in DIALOG_ONLY_CONFIRMS || kindPhrases.any { (kind, phrases) ->
+                    kind != ButtonKind.ACCEPT && kind != ButtonKind.BACK && kind != ButtonKind.RADIO_REFUSE && match(label, phrases) != null
+                }
+            }
+        }
+        // GitHub (Chrome, 10/12) : la fenêtre « Manage cookie preferences » s'ouvrait PAR-DESSUS une page qui parlait
+        // elle-même de cookies (une pull request sur le refus Didomi). Le panneau retenu était la page entière :
+        // des cases d'un tableau (« Refuser tout », « Enregistrer ») passaient pour des boutons, et CYRAVA
+        // faisait défiler la page. Quand une boîte de dialogue visible contient les indices d'une fenêtre de
+        // cookies, la page derrière elle ne se touche pas : l'analyse reste DANS cette boîte (la plus petite),
+        // sans repli sur le reste de la page. Seulement une boîte ENTIÈREMENT à l'écran (dans la page affichée,
+        // ou dans la fenêtre hors navigateur) : la fenêtre Didomi de Firefox, plus haute que l'écran, se fait
+        // défiler par son conteneur et garde l'analyse habituelle. Sans boîte de dialogue, rien ne change.
+        val dialogArea = viewport ?: root.bounds
+        val consentDialog: UiNode? = allNodes.asSequence()
+            .filter { it !== root && isDialogNode(it) && visible(it) && it.isEnabled }
+            .filter {
+                val b = it.bounds
+                b.top >= dialogArea.top && b.bottom <= dialogArea.bottom && b.left >= dialogArea.left - 2 && b.right <= dialogArea.right + 2
+            }
+            .filter { d ->
+                val h = d.walk().flatMap { localHints(it).asSequence() }.toSet()
+                h.size >= rules.minHints || h.any { it.startsWith("id:") && it.removePrefix("id:") !in GENERIC_ID_MARKERS }
+            }
+            // Relecture sécurité du 10/12 : la boîte doit contenir elle-même une vraie commande de cookies (refus,
+            // options, validation, choix radio, interrupteur), pas seulement des mots ni une seule acceptation.
+            // Sinon (boîte « Accept all » seule avec « Reject all » à côté, boîte sans rapport par-dessus un vrai
+            // bandeau), l'analyse habituelle de tout l'écran est gardée.
+            .filter { d -> d.walk().any(::dialogControl) }
+            .minByOrNull { it.bounds.area }
+        fun insideDialog(n: UiNode): Boolean = consentDialog == null || n === consentDialog || n.isDescendantOf(consentDialog)
+        val evidence = allNodes.filter { insideDialog(it) && (localHints(it).isNotEmpty() || localAction(it)) }
         val candidateRoots = LinkedHashSet<UiNode>()
         evidence.forEach { node ->
             candidateRoots.add(node)
-            node.ancestors().forEach { ancestor -> candidateRoots.add(ancestor) }
+            node.ancestors().filter(::insideDialog).forEach { ancestor -> candidateRoots.add(ancestor) }
         }
         val cmpContainerMarkers = rules.platforms.flatMap { it.markers }.map { it.lowercase() }
         data class PanelCandidate(
@@ -833,15 +892,34 @@ class ScreenAnalyzer(private val rules: Rules, private val guard: SafetyGuard = 
             val id = n.viewId?.lowercase() ?: return false
             return platformMarkers.any { id.contains(it) }
         }
-        val scopedRoot = panel?.node?.let { p ->
+        // Boîte de dialogue de cookies (voir consentDialog) : si le panneau trouvé dedans n'a aucune validation,
+        // toute la boîte forme le panneau. Sur GitHub, le plus petit panneau n'était qu'une catégorie
+        // (« Advertising ») : les deux autres, le bouton « Save changes » (grisé tant qu'aucun choix ne change) et
+        // la zone défilante de la boîte restaient hors de l'analyse, et CYRAVA balayait tout l'écran, donc la page
+        // derrière la boîte. Un panneau qui a déjà sa validation (Didomi) ne change pas.
+        val scopedRoot = if (consentDialog != null && panel != null && !hasConfirm(panel.node)) consentDialog else panel?.node?.let { p ->
             if (hasConfirm(p)) {
                 p
             } else {
                 p.ancestors().take(PANEL_EXTEND_MAX).withIndex().firstOrNull { (level, anc) ->
-                    anc !== root && !anc.className.contains("WebView", ignoreCase = true) &&
+                    anc !== root && insideDialog(anc) && !anc.className.contains("WebView", ignoreCase = true) &&
                         (level < PANEL_EXTEND_LEVELS || platformContainer(anc)) && hasConfirm(anc)
                 }?.value ?: p
             }
+        }
+        // Partie VISIBLE de la boîte de dialogue pour un nœud : la boîte, réduite par chaque zone défilante qui le
+        // contient dans la boîte. Centre hors de cette partie = pas d'appui aux coordonnées (voir noTapFallback).
+        fun outsideDialogView(n: UiNode): Boolean {
+            // Toute boîte de cookies retenue, même quand le panneau n'est qu'un bloc à l'intérieur (contre-relecture).
+            val d = consentDialog ?: return false
+            if (n !== d && !n.isDescendantOf(d)) return false
+            var l = d.bounds.left; var t = d.bounds.top; var r = d.bounds.right; var b = d.bounds.bottom
+            n.ancestors().takeWhile { it !== d }.filter { it.isScrollable && !it.bounds.isEmpty }.forEach { sc ->
+                l = maxOf(l, sc.bounds.left); t = maxOf(t, sc.bounds.top); r = minOf(r, sc.bounds.right); b = minOf(b, sc.bounds.bottom)
+            }
+            val cx = n.bounds.centerX
+            val cy = n.bounds.centerY
+            return n.bounds.isEmpty || cx < l || cx >= r || cy < t || cy >= b
         }
         val nodes = scopedRoot?.walk()?.filter { it !in browserUi }?.toList().orEmpty()
         val canonTexts = HashMap<UiNode, List<String>>(nodes.size)
@@ -916,6 +994,14 @@ class ScreenAnalyzer(private val rules: Rules, private val guard: SafetyGuard = 
             // site : 10 clics « refuser » d'affilée, 23 s, puis « la fenêtre s'est fermée sans validation ».
             // Ce texte n'est que l'étiquette du radio : seul le radio compte (l'acceptation reste repérée).
             val radioLabel = !radio && insideLabelledRadio(n, allCanonTexts)
+            // « Save changes » (GitHub, 10/12) : validation reconnue SEULEMENT dans une boîte de dialogue de cookies
+            // (voir consentDialog). Ailleurs, c'est le bouton d'un formulaire de compte ou de réglages (relecture
+            // sécurité du 10/12) : il n'est pas dans le fichier de règles et n'est jamais reconnu.
+            if (scopedRoot != null && scopedRoot === consentDialog && !radio && !radioLabel &&
+                canonTexts[n].orEmpty().any { it in DIALOG_ONLY_CONFIRMS }
+            ) {
+                raw.add(RawButton(ButtonKind.CONFIRM, canonTexts[n].orEmpty().first { it in DIALOG_ONLY_CONFIRMS }, canonTexts[n].orEmpty().first { it in DIALOG_ONLY_CONFIRMS }, n))
+            }
             for (canon in canonTexts[n].orEmpty()) {
                 if (TextNormalizer.wordCount(canon) > maxLabelWords) continue
                 for ((kind, phrases) in kindPhrases) {
@@ -973,8 +1059,11 @@ class ScreenAnalyzer(private val rules: Rules, private val guard: SafetyGuard = 
             val master = (r.kind == ButtonKind.REFUSE || r.kind == ButtonKind.RADIO_REFUSE) &&
                 masterContext(r.node, canonTexts).let { ctx -> MASTER_CHOICE_PHRASES.any { TextNormalizer.containsPhrase(ctx, it) } }
             buttons.add(ButtonCandidate(r.kind, r.phrase, r.label, r.node, target, blocked, key,
-                selected = if (isRadioRefuse(r.node) && r.node.isCheckable) r.node.isChecked else null,
-                isRadio = isRadioRefuse(r.node), isMaster = master, hiddenTarget = hiddenTarget, stuckTarget = stuckTarget))
+                // Même règle que les interrupteurs (relecture sécurité du 10/12) : état coché et description d'état qui se
+                // contredisent = état inconnu, jamais « choisi ».
+                selected = if (isRadioRefuse(r.node) && r.node.isCheckable) toggleState(r.node) else null,
+                isRadio = isRadioRefuse(r.node), isMaster = master, hiddenTarget = hiddenTarget, stuckTarget = stuckTarget,
+                noTapFallback = outsideDialogView(r.node)))
         }
 
         // --- Onglets de catégories (OneTrust, 22/11 au soir) ---------------------------------
@@ -1107,10 +1196,10 @@ class ScreenAnalyzer(private val rules: Rules, private val guard: SafetyGuard = 
                 // déjà dans l'arbre, avec leur état. Les décocher sans défiler évite des dizaines de
                 // balayages ; l'état est relu à la capture suivante, comme pour les autres.
                 val (offTarget, offBlocked) = resolveOffscreenToggle(t)
-                checked.add(ToggleCandidate(t, sig, ownLabel, offTarget, offBlocked, offscreen = offTarget != null))
+                checked.add(ToggleCandidate(t, sig, ownLabel, offTarget, offBlocked, offscreen = offTarget != null, noTapFallback = outsideDialogView(t)))
                 continue
             }
-            checked.add(ToggleCandidate(t, sig, ownLabel, target, blocked))
+            checked.add(ToggleCandidate(t, sig, ownLabel, target, blocked, noTapFallback = outsideDialogView(t)))
         }
 
         // --- Sections repliées -------------------------------------------------------------
@@ -1488,6 +1577,9 @@ class ScreenAnalyzer(private val rules: Rules, private val guard: SafetyGuard = 
     }
 
     private companion object {
+        /** Validations reconnues uniquement dans une boîte de dialogue de cookies (formules exactes, déjà en forme canonique). */
+        val DIALOG_ONLY_CONFIRMS = setOf("save changes")
+
         /** Libellé court seulement (« Ne pas vendre mes informations personnelles »), jamais une description. */
         const val INVERTED_MAX_WORDS = 10
 
