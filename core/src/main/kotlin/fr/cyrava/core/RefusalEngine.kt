@@ -993,8 +993,11 @@ class RefusalEngine(
 
             // c2. Sélectionner « Bloquer » dans chaque choix radio explicite, jamais « Autoriser ».
             // « Tous les partenaires › Bloquer » d'abord : il règle toute la liste d'un coup.
+            // Sosh (10/12) : sous un choix maître déjà sur « Interdire », une ligne encore vue sur « Accepter »
+            // restait telle quelle (le site ne recopie pas toujours le choix maître) : on la passe aussi au refus.
             (pick(s, a, ButtonKind.RADIO_REFUSE) { it.selected != true && it.isMaster }
-                ?: pick(s, a, ButtonKind.RADIO_REFUSE) { it.selected != true }.takeIf { !masterRadioRefused(a) })?.let { b ->
+                ?: pick(s, a, ButtonKind.RADIO_REFUSE) { it.selected != true }.takeIf { !masterRadioRefused(a) }
+                ?: pick(s, a, ButtonKind.RADIO_REFUSE) { it.selected != true && !it.isMaster && acceptChosenBeside(it) })?.let { b ->
                 s.method = s.method ?: RefusalMethod.OPTIONS
                 s.refusalControlsActed = true
                 return click(s, a, b, closing = false, "choix radio : « ${b.phrase} »")
@@ -1435,6 +1438,25 @@ class RefusalEngine(
     }
 
     /** « Tous les partenaires › Bloquer » (ou équivalent) visible et sélectionné sur cet écran. */
+    /**
+     * Vrai si le radio « Accepter / Autoriser » qui forme la paire avec ce refus est vu SÉLECTIONNÉ.
+     * La paire est le plus proche ancêtre (3 niveaux au plus) qui contient exactement deux radios.
+     */
+    private fun acceptChosenBeside(b: ButtonCandidate): Boolean {
+        fun radio(n: UiNode) = n.className.contains("RadioButton", ignoreCase = true) || n.webRole?.equals("radio", ignoreCase = true) == true
+        var p = b.labelNode.parent
+        var level = 0
+        while (p != null && level < 3) {
+            val radios = p.walk().filter(::radio).toList()
+            if (radios.size >= 2) {
+                return radios.size == 2 && radios.any { it !== b.labelNode && it.isChecked && it.isVisibleToUser }
+            }
+            p = p.parent
+            level++
+        }
+        return false
+    }
+
     private fun masterRadioRefused(a: ScreenAnalysis): Boolean =
         a.buttons(ButtonKind.RADIO_REFUSE).any { it.isMaster && it.selected == true && it.labelNode.isVisibleToUser }
 

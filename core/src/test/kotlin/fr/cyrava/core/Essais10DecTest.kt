@@ -23,9 +23,9 @@ class Essais10DecTest {
         children = listOf(text(inner)),
     )
 
-    private fun pair(refuseWord: String, purpose: String) = node(
+    private fun pair(refuseWord: String, purpose: String, accepted: Boolean = false) = node(
         desc = purpose,
-        children = listOf(radio("$refuseWord $purpose", refuseWord), radio("Accepter $purpose", "Accepter")),
+        children = listOf(radio("$refuseWord $purpose", refuseWord, checked = false), radio("Accepter $purpose", "Accepter", checked = accepted)),
     )
 
     private val intro = arrayOf(
@@ -96,5 +96,21 @@ class Essais10DecTest {
             button("Enregistrer mes choix"),
         )
         assertFalse(ConsentOrPay.detectDirect(ordinaire))
+    }
+
+    @Test fun `sous Interdire general, une ligne restee sur Accepter est passee a Interdire`() {
+        val root = window(
+            *intro,
+            node(desc = "Vous autorisez", children = listOf(
+                radio("Interdire", "Interdire", checked = true), radio("Accepter", "Accepter"),
+            )),
+            pair("Interdire", "Mesure d'audience", accepted = true),
+            pair("Interdire", "Publicité personnalisée", accepted = false),
+            button("Enregistrer"),
+        )
+        val engine = RefusalEngine(rules) { 1_000_000L }
+        val step = engine.next(Screen("com.exemple.jeu", root))
+        val click = (step as? Step.Act)?.ops?.filterIsInstance<Op.Click>()?.firstOrNull()
+        assertEquals("interdire mesure d audience", click?.label?.let(TextNormalizer::canonical))
     }
 }
