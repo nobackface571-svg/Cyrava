@@ -166,11 +166,21 @@ class CompleteRefusalTest {
         assertTrue(seen.none { it.contains("accepter") })
     }
 
+    /** Même fenêtre qu'[notice], d'une plateforme reconnue autre que Didomi (Sirdata). */
+    private fun otherNotice() = Tree.window(
+        node(viewId = "sd-cmp", children = listOf(
+            text("Nous et nos partenaires utilisons des cookies et vos données personnelles, y compris sur la base de l'intérêt légitime"),
+            button("Continuer sans accepter"),
+            button("Paramétrer"),
+            button("Tout accepter"),
+        )),
+    )
+
     @Test
-    fun `complet - preferences illisibles, repli sur le refus du site`() {
+    fun `complet - preferences illisibles, repli sur le refus du site (hors Didomi)`() {
         val e = RefusalEngine(rules).apply { completeRefusal = true }
         Tree.reset()
-        e.next(Screen("com.x", notice()))
+        assertTrue(label(e.next(Screen("com.x", otherNotice()))).startsWith("options"))
         var last = ""
         repeat(30) {
             Tree.reset()
@@ -179,5 +189,34 @@ class CompleteRefusalTest {
         }
         // Rien à décocher ni à lire : le refus du site est utilisé tout de suite.
         assertEquals("refus : « tout refuser »", last)
+    }
+
+    /**
+     * Demande du propriétaire (10/12) : sur Didomi, le « Refuser tout » du site peut laisser les intérêts
+     * légitimes. Préférences illisibles : aucun « Tout refuser », la fenêtre est laissée à l'utilisateur.
+     * (Avant le 10/12, ce test attendait « refus : « tout refuser » ».)
+     */
+    @Test
+    fun `complet - Didomi, preferences illisibles, jamais le Tout refuser du site`() {
+        val clock = FakeClock()
+        val e = RefusalEngine(rules) { clock.now }.apply { completeRefusal = true }
+        Tree.reset()
+        e.next(Screen("com.x", notice()))
+        val acts = ArrayList<String>()
+        var done: Outcome? = null
+        repeat(300) {
+            if (done != null) return@repeat
+            Tree.reset()
+            when (val st = e.next(Screen("com.x", prefs(liChecked = false, readable = false)))) {
+                is Step.Act -> { acts.add(st.description); clock.advance(250) }
+                is Step.Wait -> clock.advance(st.delayMs)
+                is Step.Done -> done = st.outcome
+                Step.Idle -> clock.advance(250)
+            }
+        }
+        assertTrue("jamais « Tout refuser » sur Didomi : $acts", acts.none { it.contains("tout refuser") })
+        assertTrue("jamais d'acceptation : $acts", acts.none { it.contains("accepter") })
+        assertNotNull("le moteur doit conclure", done)
+        assertTrue("aucun succès annoncé : ${done?.status}", done?.success == false)
     }
 }

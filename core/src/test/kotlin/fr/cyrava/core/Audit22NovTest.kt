@@ -31,7 +31,10 @@ class Audit22NovTest {
     }
 
     /** Liste qui bouge (compteur animé) sans jamais livrer de nouveau choix : jamais lue jusqu'en bas. */
-    private inner class EndlessList(private val withRefuseAll: Boolean) : FakeApp("com.android.chrome") {
+    private inner class EndlessList(
+        private val withRefuseAll: Boolean,
+        private val panelId: String = "didomi-popup",
+    ) : FakeApp("com.android.chrome") {
         val on = booleanArrayOf(true, true)
         var tick = 0
         var saved = false
@@ -41,7 +44,7 @@ class Audit22NovTest {
             Tree.window(node("android.webkit.WebView", children = listOf(text("Article"))))
         } else {
             Tree.window(node("android.webkit.WebView", children = listOf(
-                node(viewId = "didomi-popup", children = buildList {
+                node(viewId = panelId, children = buildList {
                     add(text("Vos choix pour nos partenaires : consentement et intérêt légitime, cookies"))
                     add(node(scrollable = true, children = listOf(
                         text("Chargement des partenaires… $tick"),
@@ -57,12 +60,24 @@ class Audit22NovTest {
 
     @Test
     fun `n1 - liste jamais lue jusqu'en bas, reglage desactive - pas de validation, Tout refuser du site a la place`() {
-        val app = EndlessList(withRefuseAll = true)
+        // Depuis le 10/12, ce repli ne vaut plus pour Didomi (voir le test suivant) : autre plateforme (Sirdata).
+        val app = EndlessList(withRefuseAll = true, panelId = "sd-cmp")
         val clock = FakeClock()
         val o = runEngine(app, engine(clock, complete = true), clock).outcome!!
         assertFalse("validation alors que la liste n'a pas été lue jusqu'en bas : ${o.reason}", app.saved)
         assertTrue("le « Tout refuser » du site devait servir de repli : ${o.reason}", app.refusedAll)
         assertNotEquals("jamais « vérifié »", OutcomeStatus.OPTIONS_SUCCESS, o.status)
+    }
+
+    /** Demande du propriétaire (10/12) : sur Didomi, jamais le « Tout refuser » du site, même en repli. */
+    @Test
+    fun `n1 - Didomi, liste jamais lue jusqu'en bas - ni validation ni Tout refuser du site`() {
+        val app = EndlessList(withRefuseAll = true)
+        val clock = FakeClock()
+        val o = runEngine(app, engine(clock, complete = true), clock).outcome!!
+        assertFalse("validation alors que la liste n'a pas été lue jusqu'en bas : ${o.reason}", app.saved)
+        assertFalse("jamais « Tout refuser » sur Didomi : ${o.reason}", app.refusedAll)
+        assertFalse(o.success)
     }
 
     @Test

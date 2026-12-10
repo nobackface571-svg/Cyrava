@@ -355,7 +355,7 @@
     <string name="set_hold_t">Don\'t confirm when in doubt</string>
     <string name="set_hold">If some boxes could not be read or turned off, CYRAVA doesn\'t touch the confirm button: it leaves the window open and tells you, so you can finish yourself. Off: it confirms what it could reject and marks it “partial rejection”.</string>
     <string name="set_full_t">Full rejection (slower)</string>
-    <string name="set_full">CYRAVA opens the site\'s preferences, even if there is a “Reject all” button, to also reject “legitimate interest” and check the result. Allow 10 to 40 seconds per site, up to 2 minutes for a very long list of partners. If it can\'t finish, it uses the site\'s reject button. Off: quick rejection.</string>
+    <string name="set_full">CYRAVA opens the site\'s preferences, even if there is a “Reject all” button, to also reject “legitimate interest” and check the result. Allow 10 to 40 seconds per site, up to 2 minutes for a very long list of partners. If it can\'t finish, it uses the site\'s reject button, except on Didomi windows: they are then left to you, because their “Reject all” may keep legitimate interest. Off: quick rejection.</string>
     <string name="set_tools">Diagnostics and tools</string>
     <string name="set_diag_t">Diagnostic centre</string>
     <string name="set_diag_0">System status, window capture</string>

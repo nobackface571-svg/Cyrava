@@ -355,7 +355,7 @@
     <string name="set_hold_t">No confirmar en caso de duda</string>
     <string name="set_hold">Si algunas casillas no se han podido leer ni desactivar, CYRAVA no toca el botón de confirmación: deja la ventana abierta y te avisa, para que la termines tú. Desactivado: confirma lo que ha podido rechazar y lo marca como «rechazo parcial».</string>
     <string name="set_full_t">Rechazo completo (más lento)</string>
-    <string name="set_full">CYRAVA abre las preferencias del sitio, aunque haya un botón «Rechazar todo», para rechazar también el «interés legítimo» y comprobar el resultado. Cuenta de 10 a 40 segundos por sitio, hasta 2 minutos con una lista de socios muy larga. Si no puede terminar, usa el botón de rechazo del sitio. Desactivado: rechazo rápido.</string>
+    <string name="set_full">CYRAVA abre las preferencias del sitio, aunque haya un botón «Rechazar todo», para rechazar también el «interés legítimo» y comprobar el resultado. Cuenta de 10 a 40 segundos por sitio, hasta 2 minutos con una lista de socios muy larga. Si no puede terminar, usa el botón de rechazo del sitio, salvo en las ventanas Didomi: entonces se le dejan a usted, porque su «Rechazar todo» puede mantener el interés legítimo. Desactivado: rechazo rápido.</string>
     <string name="set_tools">Diagnóstico y herramientas</string>
     <string name="set_diag_t">Centro de diagnóstico</string>
     <string name="set_diag_0">Estado del sistema, captura de ventana</string>

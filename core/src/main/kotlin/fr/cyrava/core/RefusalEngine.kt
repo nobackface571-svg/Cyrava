@@ -895,7 +895,12 @@ class RefusalEngine(
         // « Confirmer votre refus » (TF1+, 20/11) termine un refus déjà commencé : il passe en premier.
         val confirmRefusal = pick(s, a, ButtonKind.REFUSE) { isGlobalRefusal(it) && it.phrase.startsWith("confirmer ") }
         // « Refuser tout » écrasé sous la barre d'Opera (22/11, 16 h 47) : même rôle qu'un bouton visible.
-        val globalRefusal = pick(s, a, ButtonKind.REFUSE) { isGlobalRefusal(it) }
+        // Demande du propriétaire (10/12) : dans les préférences Didomi, avec le refus complet, jamais le
+        // « Refuser tout » du site (selon le réglage du site, il peut laisser les intérêts légitimes) :
+        // chaque finalité refusée, les partenaires sur « Bloquer », puis « Enregistrer ». Sinon, la fenêtre
+        // est laissée à l'utilisateur.
+        val itemsOnly = didomiItemsOnly(s, a)
+        val globalRefusal = if (itemsOnly) null else pick(s, a, ButtonKind.REFUSE) { isGlobalRefusal(it) }
             ?: pickHidden(s, a, ButtonKind.REFUSE) { isGlobalRefusal(it) }
             ?: pickStuck(s, a, ButtonKind.REFUSE) { isGlobalRefusal(it) }
         // Refus complet : tant qu'il reste du travail dans les préférences, le refus direct attend
@@ -936,7 +941,9 @@ class RefusalEngine(
         } else {
             // « Vous autorisez › Refuser » règle toutes les finalités : avant les « Refuser » un par un.
             // Un « Non » (paire « Non | Oui ») ne ferme jamais une fenêtre au premier écran (relecture du 27/11).
-            pick(s, a, ButtonKind.REFUSE) { it.isMaster } ?: pick(s, a, ButtonKind.REFUSE) { it.phrase != "non" || s.optionsOpened }
+            // Didomi (demande du 10/12) : même ici, jamais le « Refuser tout » du site (voir itemsOnly).
+            (pick(s, a, ButtonKind.REFUSE) { it.isMaster } ?: pick(s, a, ButtonKind.REFUSE) { it.phrase != "non" || s.optionsOpened })
+                ?.takeUnless { itemsOnly && isGlobalRefusal(it) }
         }
         (strongRefusal ?: weakRefusal)?.let { b ->
             // Pourquoi « Tout refuser » plutôt que les préférences (07/12) : écrit dans l'historique pour qu'on
@@ -968,7 +975,7 @@ class RefusalEngine(
 
         // b bis. Un « Tout refuser » sûr existe plus bas dans la fenêtre : y aller directement,
         // avant tout autre clic (choix un par un, sections dépliées, liste des partenaires).
-        if (!closingOnly && !deferDirect && !reserved && (a.offscreenRefusal || wantsGlobalSearch(s, a)) && s.offscreenScrolls < MAX_OFFSCREEN_SCROLLS &&
+        if (!closingOnly && !deferDirect && !reserved && !itemsOnly && (a.offscreenRefusal || wantsGlobalSearch(s, a)) && s.offscreenScrolls < MAX_OFFSCREEN_SCROLLS &&
             a.buttons(ButtonKind.REFUSE).none { it.target != null && isGlobalRefusal(it) } &&
             a.buttons(ButtonKind.GLOBAL_REJECT).none { it.target != null }
         ) {
@@ -986,7 +993,9 @@ class RefusalEngine(
         if (!closingOnly) {
             // c1. Boutons globaux (« Tout désactiver », « S'opposer à tout »…). Un « Tout refuser » (aussi
             // formule de refus de la fenêtre) gardé en réserve derrière les choix un par un attend (27/11).
-            pick(s, a, ButtonKind.GLOBAL_REJECT) { !reserved || it.phrase !in rules.refuse }?.let { b ->
+            // Didomi (demande du 10/12) : un « Tout refuser » de ce type n'est jamais utilisé (voir itemsOnly) ;
+            // « Tout désactiver » ou « S'opposer à tout », qui agissent dans les préférences, restent permis.
+            pick(s, a, ButtonKind.GLOBAL_REJECT) { !(reserved || itemsOnly) || it.phrase !in rules.refuse }?.let { b ->
                 s.method = s.method ?: RefusalMethod.OPTIONS
                 return click(s, a, b, closing = true, "global : « ${b.phrase} »")
             }
@@ -1196,8 +1205,11 @@ class RefusalEngine(
                     "état de ${s.unknownToggleSignatures.size} interrupteur(s) non communiqué ; validation bloquée par prudence",
                 )
             }
+            // Essais du 10/12 (Didomi, 18 h 41) : toutes les finalités déjà vues sur « Refuser » (boutons radio
+            // relus sélectionnés, aucun « Accepter » sélectionné) sont des choix lisibles : l'enregistrement est
+            // permis, avec les autres contrôles ci-dessus (liste lue jusqu'en bas, partenaires ouverts).
             if (s.method == RefusalMethod.OPTIONS && s.seenToggles.isEmpty() &&
-                a.toggleStates.isEmpty() && !s.refusalControlsActed && !masterRefused
+                a.toggleStates.isEmpty() && !s.refusalControlsActed && !masterRefused && !radiosAllRefused(a)
             ) {
                 // Consentmanager dans Firefox (22/11, 15 h 11) : réglages en sous-pages, rien de lisible ici.
                 // Sur cette plateforme, le refus du premier écran ne sera plus mis en attente (jusqu'au
@@ -1228,10 +1240,33 @@ class RefusalEngine(
             if (ConsentOrPay.detectDirect(a.panelRoot ?: a.root)) {
                 return finish(s, a, success = false, reason = ConsentOrPay.REASON)
             }
+            // Essais du 10/12 (Didomi de Free dans Firefox, 18 h 46) : les 13 finalités affichées sur « Refuser »,
+            // le message « Définir toutes vos préférences » disparu, mais « Enregistrer » toujours annoncé grisé
+            // et placé sous l'écran : Firefox peut annoncer un état en retard. On fait apparaître le bouton une
+            // fois (action d'accessibilité, aucun clic) et on relit l'écran quelques fois. Un bouton annoncé
+            // grisé n'est JAMAIS cliqué ; s'il le reste, la fenêtre est laissée à l'utilisateur.
+            if (!s.greyedConfirmRevealed && !closingOnly) {
+                confirms.firstOrNull { !it.labelNode.isVisibleToUser }?.let { c ->
+                    s.greyedConfirmRevealed = true
+                    return act(
+                        s, a, listOf(Op.ShowOnScreen(c.labelNode, c.label)), PendingOp.Reveal,
+                        "aller au bouton de validation grisé", countsAsAction = false,
+                    )
+                }
+            }
+            if (s.greyedConfirmWaits < RADIO_SETTLE_WAITS && !closingOnly) {
+                s.greyedConfirmWaits++
+                s.lastProgressAt = now
+                return Step.Wait(RADIO_SETTLE_STEP_MS)
+            }
             backToFirstScreen(s, a)?.let { return it }
             return finish(
                 s, a, success = false,
-                reason = "bouton de validation grisé par le site : un choix reste à faire à la main",
+                reason = if (itemsOnly) {
+                    "bouton « Enregistrer » grisé par le site : un choix reste à faire à la main (« Refuser tout » non utilisé : il peut laisser les intérêts légitimes)"
+                } else {
+                    "bouton de validation grisé par le site : un choix reste à faire à la main"
+                },
                 handedOver = holdWhenUnverifiable,
             )
         }
@@ -1595,8 +1630,15 @@ class RefusalEngine(
      * grisée) et le premier écran proposait un « Tout refuser » mis en attente. Revenir une fois à ce
      * premier écran ; le refus y sera cliqué sans plus attendre (Consentmanager dans Firefox, 22/11).
      */
+    /** Préférences Didomi avec le refus complet : choix un par un et « Enregistrer », jamais le « Refuser tout » du site. */
+    private fun didomiItemsOnly(s: Session, a: ScreenAnalysis): Boolean =
+        completeRefusal && (a.platform == PLATFORM_DIDOMI || s.platform == PLATFORM_DIDOMI) &&
+            (s.optionsOpened || s.visitedTabs.isNotEmpty() || s.inSettings(a))
+
     private fun backToFirstScreen(s: Session, a: ScreenAnalysis): Step? {
         if (!completeRefusal || !s.deferredRefusalSeen || !s.optionsOpened || s.leftPreferences) return null
+        // Didomi (demande du 10/12) : pas de retour vers le « Refuser » du premier écran.
+        if (s.platform == PLATFORM_DIDOMI || a.platform == PLATFORM_DIDOMI) return null
         if (s.visitedTabs.isNotEmpty()) return null
         val back = pick(s, a, ButtonKind.BACK) ?: return null
         s.leftPreferences = true
@@ -1988,6 +2030,8 @@ class RefusalEngine(
         val radioUnverified = HashSet<String>()
         /** Relectures faites avant de conclure que des choix radio ne sont pas sélectionnés (10/12). */
         var radioSettleWaits = 0
+        var greyedConfirmRevealed = false
+        var greyedConfirmWaits = 0
         val radioAcceptSelected = HashSet<String>()
         val radioUnknown = HashSet<String>()
         /** Interrupteurs cliqués puis relus explicitement à OFF. */
@@ -2141,6 +2185,7 @@ class RefusalEngine(
         const val STATE_WAIT_MAX_MS = 5_000L
         const val STATE_WAIT_STEP_MS = 300L
         const val RADIO_SETTLE_WAITS = 4
+        const val PLATFORM_DIDOMI = "Didomi"
         const val RADIO_SETTLE_STEP_MS = 400L
         /** Durée pendant laquelle les préférences d'une fenêtre restent jugées inutilisables (07/12). */
         const val PREFS_MEMORY_MS = 10 * 60_000L

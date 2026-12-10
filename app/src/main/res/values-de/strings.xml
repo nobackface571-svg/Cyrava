@@ -355,7 +355,7 @@
     <string name="set_hold_t">Im Zweifel nicht bestätigen</string>
     <string name="set_hold">Konnten einige Kästchen nicht gelesen oder ausgeschaltet werden, berührt CYRAVA die Bestätigungsschaltfläche nicht: Es lässt das Fenster offen und sagt dir Bescheid, damit du es selbst abschließt. Aus: Es bestätigt, was es ablehnen konnte, und markiert es als „teilweise Ablehnung“.</string>
     <string name="set_full_t">Vollständige Ablehnung (langsamer)</string>
-    <string name="set_full">CYRAVA öffnet die Einstellungen der Website, auch wenn es eine Schaltfläche „Alle ablehnen“ gibt, um auch das „berechtigte Interesse“ abzulehnen und das Ergebnis zu prüfen. Rechne mit 10 bis 40 Sekunden pro Website, bis zu 2 Minuten bei einer sehr langen Partnerliste. Kann es nicht abschließen, verwendet es die Ablehnen-Schaltfläche der Website. Aus: schnelle Ablehnung.</string>
+    <string name="set_full">CYRAVA öffnet die Einstellungen der Website, auch wenn es eine Schaltfläche „Alle ablehnen“ gibt, um auch das „berechtigte Interesse“ abzulehnen und das Ergebnis zu prüfen. Rechne mit 10 bis 40 Sekunden pro Website, bis zu 2 Minuten bei einer sehr langen Partnerliste. Kann es nicht abschließen, verwendet es die Ablehnen-Schaltfläche der Website, außer bei Didomi-Fenstern: Diese werden dann dir überlassen, weil ihr „Alle ablehnen“ das berechtigte Interesse behalten kann. Aus: schnelle Ablehnung.</string>
     <string name="set_tools">Diagnose und Werkzeuge</string>
     <string name="set_diag_t">Diagnosezentrum</string>
     <string name="set_diag_0">Systemstatus, Fenstererfassung</string>

@@ -39,11 +39,13 @@ class Essais22Nov16hTest {
 
     /**
      * Une finalité sans choix (sa ligne est elle aussi sous la barre) : « Enregistrer » reste grisé.
-     * Avant : plus rien ne bougeait pendant 12 s (« refus partiel »). Désormais : « Refuser tout », caché
-     * sous la barre, est actionné par son nœud (jamais par un appui aux coordonnées).
+     * Avant : plus rien ne bougeait pendant 12 s (« refus partiel »). Du 22/11 au 10/12 : « Refuser tout »,
+     * caché sous la barre, était actionné par son nœud. Depuis la demande du propriétaire du 10/12, sur Didomi,
+     * jamais le « Refuser tout » du site (il peut laisser les intérêts légitimes) : la fenêtre est laissée à
+     * l'utilisateur, sans attente sans fin, sans clic sur « Enregistrer » grisé ni appui aux coordonnées.
      */
     @Test
-    fun `Opera - Enregistrer grise et pied ecrase - Refuser tout actionne par son noeud`() {
+    fun `Opera - Enregistrer grise et pied ecrase - Didomi, fenetre laissee a l'utilisateur sans Refuser tout`() {
         val app = object : FakeApp(opera) {
             var refusedAll = false
             var accepted = false
@@ -78,15 +80,13 @@ class Essais22Nov16hTest {
         val r = runEngine(app, engine(clock), clock)
         val o = r.outcome!!
         assertFalse("« Accepter » ne doit jamais être cliqué", app.accepted)
-        assertTrue("« Refuser tout » non actionné : ${o.reason} / ${r.acts.map { it.description }}", app.refusedAll)
-        assertTrue(o.success)
+        assertFalse("jamais « Refuser tout » sur Didomi : ${r.acts.map { it.description }}", app.refusedAll)
+        assertEquals("fenêtre laissée à l'utilisateur : ${o.reason}", OutcomeStatus.HANDED_OVER, o.status)
+        assertFalse(o.success)
         assertFalse(o.reason.orEmpty(), o.reason.orEmpty().contains("plus rien ne bougeait"))
-        assertFalse("jamais « vérifié » : le refus vient du site", o.status.isVerified)
-        // Le bouton caché n'est actionné que par son nœud, jamais par un appui aux coordonnées.
-        val hiddenClick = r.acts.flatMap { it.ops }.filterIsInstance<Op.Click>().single { it.label.contains("refuser tout") }
-        assertTrue(hiddenClick.target is ClickTarget.Node)
-        assertTrue(hiddenClick.offscreen)
-        assertFalse(hiddenClick.allowTapFallback)
+        val clicks = r.acts.flatMap { it.ops }.filterIsInstance<Op.Click>()
+        assertTrue("« Enregistrer » grisé jamais cliqué", clicks.none { it.label.contains("enregistrer") })
+        assertTrue("aucun appui aux coordonnées", clicks.none { it.target is ClickTarget.Point })
     }
 
     /** Tous les choix faits, « Enregistrer » actif mais écrasé sous la barre : actionné par son nœud, refus vérifié. */

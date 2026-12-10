@@ -360,7 +360,7 @@
     <string name="set_hold_t">Ne pas valider dans le doute</string>
     <string name="set_hold">Si des cases n\'ont pas pu être lues ou désactivées, CYRAVA ne touche pas au bouton de validation : il laisse la fenêtre ouverte et vous prévient, pour que vous terminiez vous-même. Désactivé : il valide ce qu\'il a pu refuser et l\'indique « refus partiel ».</string>
     <string name="set_full_t">Refus complet (plus lent)</string>
-    <string name="set_full">CYRAVA ouvre les préférences du site, même s\'il y a un bouton « Tout refuser », pour refuser aussi l\'« intérêt légitime » et vérifier le résultat. Compte 10 à 40 secondes par site, jusqu\'à 2 minutes pour une très longue liste de partenaires. S\'il ne peut pas terminer, il utilise le bouton de refus du site. Désactivé : refus rapide.</string>
+    <string name="set_full">CYRAVA ouvre les préférences du site, même s\'il y a un bouton « Tout refuser », pour refuser aussi l\'« intérêt légitime » et vérifier le résultat. Compte 10 à 40 secondes par site, jusqu\'à 2 minutes pour une très longue liste de partenaires. S\'il ne peut pas terminer, il utilise le bouton de refus du site, sauf sur les fenêtres Didomi : elles vous sont alors laissées, car leur « Tout refuser » peut garder l\'intérêt légitime. Désactivé : refus rapide.</string>
     <string name="set_tools">Diagnostic et outils</string>
     <string name="set_diag_t">Centre de diagnostic</string>
     <string name="set_diag_0">État du système, capture d\'une fenêtre</string>
