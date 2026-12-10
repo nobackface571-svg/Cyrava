@@ -36,9 +36,28 @@ object ConsentOrPay {
      * « Consentement requis » ne sont pas acceptées, et « Refuser et s'abonner (1,99 €) » en haut de la page.
      */
     fun detectDirect(root: UiNode): Boolean {
-        val all = root.subtreeTexts().map(TextNormalizer::canonical).joinToString("  ")
-        return DIRECT.any { TextNormalizer.containsPhrase(all, it) }
+        val texts = root.subtreeTexts().toList()
+        val all = texts.map(TextNormalizer::canonical).joinToString("  ")
+        if (DIRECT.any { TextNormalizer.containsPhrase(all, it) }) return true
+        // Même idée que la règle Didomi de DuckDuckGo Autoconsent (rules/autoconsent/didomi.json, MPL-2.0) :
+        // un bouton de REFUS dont le texte parle d'argent ou d'abonnement (« € », « £ », « $ », « abonn »,
+        // « abbon », « subscri ») n'est pas un refus gratuit. Seulement sur un texte court (un bouton), jamais
+        // sur un paragraphe : « Refuser (1,99 €/mois) », « Rifiuta e abbonati ».
+        return texts.any { raw ->
+            val canon = TextNormalizer.canonical(raw)
+            TextNormalizer.wordCount(canon) in 1..PAID_REFUSAL_MAX_WORDS &&
+                PAID_REFUSAL_STARTS.any { canon == it || canon.startsWith("$it ") } &&
+                (PAID_SYMBOLS.any { raw.contains(it) } || PAID_STEMS.any { canon.contains(it) })
+        }
     }
+
+    private const val PAID_REFUSAL_MAX_WORDS = 12
+    private val PAID_REFUSAL_STARTS = listOf(
+        "refuser", "je refuse", "tout refuser", "continuer sans accepter", "reject", "reject all", "decline",
+        "continue without accepting", "ablehnen", "rechazar", "rifiuta", "rifiutare", "recusar", "weigeren",
+    )
+    private val PAID_SYMBOLS = listOf("€", "£", "$")
+    private val PAID_STEMS = listOf("abonn", "abbon", "subscri", "suscri", "payer", "pay ", "bezahl", "pagar", "pagare")
 
     /**
      * Comme [detect], mais seulement dans le voisinage des boutons d'acceptation (3 niveaux au-dessus) :

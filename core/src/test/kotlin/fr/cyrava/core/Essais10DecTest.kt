@@ -96,6 +96,15 @@ class Essais10DecTest {
             button("Enregistrer mes choix"),
         )
         assertFalse(ConsentOrPay.detectDirect(ordinaire))
+        // Comme la règle Didomi d'Autoconsent : un refus qui parle d'argent ou d'abonnement.
+        assertTrue(ConsentOrPay.detectDirect(window(button("Refuser (1,99 €/mois)"), button("Accepter"))))
+        assertTrue(ConsentOrPay.detectDirect(window(button("Rifiuta e abbonati"), button("Accetta"))))
+        // Un refus ordinaire, ou un long paragraphe qui parle d'abonnés, n'en est pas un.
+        assertFalse(ConsentOrPay.detectDirect(window(button("Refuser"), button("Accepter"))))
+        assertFalse(ConsentOrPay.detectDirect(window(
+            text("Refuser les cookies n'empêche pas nos abonnés de lire tous les articles du site, comme avant."),
+            button("Refuser"),
+        )))
     }
 
     @Test fun `sous Interdire general, une ligne restee sur Accepter est passee a Interdire`() {
