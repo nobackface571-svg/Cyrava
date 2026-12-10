@@ -18,8 +18,9 @@ import org.junit.Test
  *
  * Résultats avant la correction du 10/12 (main après la PR 30), puis après :
  *  - 184038 : IMPOSSIBLE, validation introuvable → inchangé (l'écran ne s'ouvre pas : rejeu figé) ;
- *  - 184101, 184116 : IMPOSSIBLE après « Refuser tout » PUIS « Enregistrer » → plus de « Refuser tout » :
- *    finalités vues sur « Refuser », page des partenaires, puis « Enregistrer » ;
+ *  - 184101, 184116 : IMPOSSIBLE après « Refuser tout » PUIS « Enregistrer » → IMPOSSIBLE sans aucun des
+ *    deux : finalités vues sur « Refuser », « Voir nos partenaires » touché, mais sa page jamais vue (rejeu
+ *    figé), donc pas d'enregistrement de choix non vus ;
  *  - 184505, 184518 : IMPOSSIBLE (validation cliquée, écran figé) → inchangé ;
  *  - 184531 : HANDED_OVER après « Refuser tout » → HANDED_OVER sans « Refuser tout » ;
  *  - 184626 : HANDED_OVER après 9 défilements vers « Refuser tout » → « Enregistrer » grisé amené à l'écran
@@ -99,20 +100,19 @@ class CapturesDidomi10DecTest {
     }
 
     @Test
-    fun `184038 - premier ecran meteo, Customize sans effet - refus impossible, aucun autre clic`() {
+    fun `184038 - premier ecran du site A, Customize sans effet - refus impossible, aucun autre clic`() {
         val r = check("184038", OutcomeStatus.IMPOSSIBLE, "bouton de validation introuvable")
         assertEquals("options : « id:didomi-notice-learn-more-button »", r.descriptions.first())
         assertEquals("seul « Customize » est cliqué", 1, r.clicks.size)
     }
 
     @Test
-    fun `184101 et 184116 - finalites deja sur Refuser - partenaires puis Enregistrer, jamais Refuser tout`() {
+    fun `184101 et 184116 - finalites sur Refuser, page des partenaires jamais vue - ni Refuser tout ni Enregistrer`() {
         for (id in listOf("184101", "184116")) {
-            val r = check(id, OutcomeStatus.IMPOSSIBLE, "bouton de validation cliqué")
-            val tab = r.descriptions.indexOfFirst { it.startsWith("onglet") }
-            val save = r.descriptions.indexOfFirst { it.startsWith("validation") }
-            assertTrue("$id : page des partenaires avant « Enregistrer » : ${r.descriptions}", tab in 0 until save)
-            assertTrue("$id : « Enregistrer » cliqué : ${r.descriptions}", "btn-toggle-save" in ids(r.clicks.last().target.guardNode))
+            val r = check(id, OutcomeStatus.IMPOSSIBLE, "page des partenaires n'a pas pu être lue")
+            assertTrue("$id : page des partenaires demandée : ${r.descriptions}", r.descriptions.any { it.startsWith("onglet") })
+            assertTrue("$id : « Enregistrer » jamais cliqué sans la page des partenaires : ${r.descriptions}",
+                r.clicks.none { "btn-toggle-save" in ids(it.target.guardNode) })
         }
     }
 
@@ -140,16 +140,18 @@ class CapturesDidomi10DecTest {
     }
 
     @Test
-    fun `184651 - Sosh, choix Interdire - refus partiel, jamais Accepter`() {
+    fun `184651 - site C, choix Interdire - refus partiel, jamais Accepter`() {
         check("184651", OutcomeStatus.PARTIAL, "non vérifié")
     }
 
     /**
-     * Enchaînement réel du site météo : « Customize » (184038) ouvre les préférences (184101), et
-     * « Enregistrer » ferme la fenêtre. Finalités relues sur « Refuser », jamais « Refuser tout ».
+     * Enchaînement réel du site A : « Customize » (184038) ouvre les préférences (184101). La page des
+     * partenaires de ce site n'a pas été capturée : « Voir nos partenaires » ne change rien dans ce rejeu.
+     * Sans elle, aucun « Enregistrer » (des choix de partenaires jamais vus seraient enregistrés) et aucun
+     * succès ; jamais « Refuser tout ». Si « Enregistrer » était quand même cliqué, la fenêtre se fermerait.
      */
     @Test
-    fun `enchainement meteo - Customize, preferences, partenaires, Enregistrer`() {
+    fun `enchainement du site A - Customize, preferences, partenaires jamais vus - pas d'Enregistrer`() {
         val r = replay("184038") { c, current ->
             val n = c.target.guardNode
             when {
@@ -160,9 +162,12 @@ class CapturesDidomi10DecTest {
         }
         assertSafe("enchaînement", r, frozen = false)
         assertNotNull(r.outcome)
-        assertTrue("« Enregistrer » cliqué : ${r.descriptions}", r.clicks.any { "btn-toggle-save" in ids(it.target.guardNode) })
-        assertTrue("fenêtre fermée par « Enregistrer » : ${r.outcome!!.reason}", r.outcome.success)
-        assertTrue("méthode des préférences : ${r.outcome.method}", r.outcome.method == RefusalMethod.OPTIONS)
+        assertTrue("préférences ouvertes puis partenaires demandés : ${r.descriptions}", r.descriptions.any { it.startsWith("onglet") })
+        // Relecture sécurité du 10/12 : « Voir nos partenaires » touché, mais sa page n'a jamais été vue
+        // (rejeu : l'écran ne change pas). Jamais « vérifié », et pas d'enregistrement de choix non vus.
+        assertFalse("jamais « vérifié » sans la page des partenaires : ${r.outcome!!.status} ${r.outcome.reason} / ${r.descriptions}",
+            r.outcome.status == OutcomeStatus.OPTIONS_SUCCESS)
+        assertFalse("pas de succès annoncé : ${r.outcome.reason}", r.outcome.success)
     }
 
     // --- Étape 4 : appui de secours aux coordonnées (capture 184626) ---------------------------------
@@ -226,6 +231,47 @@ class CapturesDidomi10DecTest {
         val target = SnapshotNode("android.view.View", text = "Refuser", bounds = Bounds(100, 100, 300, 160))
         val label = SnapshotNode("android.view.View", text = "J'accepte", bounds = Bounds(90, 90, 400, 170))
         val row = SnapshotNode(bounds = Bounds(0, 0, 1080, 400)).apply { addChild(target); addChild(label) }
+        val root = SnapshotNode(bounds = Bounds(0, 0, 1080, 2300)).apply { addChild(row) }
+        root.assignKeys()
+        assertNotNull(TargetCheck.tapConflict(target, 200, 130, guard))
+    }
+
+    /** Relecture sécurité du 10/12 (n° 2) : l'appui remonterait au parent cliquable « Accepter… ». */
+    @Test
+    fun `appui aux coordonnees - Refuser dans une ligne cliquable Accepter - aucun appui`() {
+        Tree.reset()
+        val refuse = SnapshotNode("android.view.View", text = "Refuser", bounds = Bounds(100, 110, 300, 150))
+        val more = SnapshotNode("android.widget.Button", text = "En savoir plus", isClickable = true, bounds = Bounds(600, 110, 900, 150))
+        val row = SnapshotNode("android.view.View", contentDescription = "Accepter les cookies publicitaires", isClickable = true,
+            bounds = Bounds(0, 100, 1080, 160)).apply { addChild(refuse); addChild(more) }
+        val panel = SnapshotNode("android.view.View", viewId = "didomi-popup", bounds = Bounds(0, 0, 1080, 2000)).apply {
+            addChild(SnapshotNode("android.view.View", text = "Nous utilisons des cookies et vos données personnelles pour la publicité personnalisée", bounds = Bounds(0, 0, 1080, 90)))
+            addChild(row)
+        }
+        val root = SnapshotNode("android.webkit.WebView", bounds = Bounds(0, 0, 1080, 2300)).apply { addChild(panel) }
+        root.assignKeys()
+        assertNotNull(TargetCheck.tapConflict(refuse, 200, 130, guard))
+        val a = ScreenAnalyzer(rules).analyze(root, webContentOnly = true)
+        assertTrue("aucun appui proposé : ${a.buttons}", a.buttons.none { it.target is ClickTarget.Point })
+    }
+
+    /** Relecture sécurité du 10/12 (n° 4) : aucune ligne positionnée autour de la cible. */
+    @Test
+    fun `appui aux coordonnees - position de la ligne inconnue - aucun appui`() {
+        val target = SnapshotNode("android.view.View", text = "Refuser", isClickable = true, bounds = Bounds(100, 100, 300, 160))
+        val row = SnapshotNode().apply { addChild(target) }
+        val root = SnapshotNode().apply { addChild(row) }
+        root.assignKeys()
+        assertNotNull(TargetCheck.tapConflict(target, 200, 130, guard))
+    }
+
+    /** Relecture sécurité du 10/12 (n° 5) : un « Tout accepter » annoncé invisible mais placé au point compte. */
+    @Test
+    fun `appui aux coordonnees - Tout accepter annonce invisible au meme endroit - aucun appui`() {
+        val target = SnapshotNode("android.view.View", text = "Refuser", isClickable = true, bounds = Bounds(100, 100, 300, 160))
+        val accept = SnapshotNode("android.widget.Button", text = "Tout accepter", isClickable = true, isVisibleToUser = false,
+            bounds = Bounds(0, 90, 1080, 200))
+        val row = SnapshotNode(bounds = Bounds(0, 0, 1080, 400)).apply { addChild(target); addChild(accept) }
         val root = SnapshotNode(bounds = Bounds(0, 0, 1080, 2300)).apply { addChild(row) }
         root.assignKeys()
         assertNotNull(TargetCheck.tapConflict(target, 200, 130, guard))

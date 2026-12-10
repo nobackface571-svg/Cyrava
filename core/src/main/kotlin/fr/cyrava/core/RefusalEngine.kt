@@ -496,7 +496,8 @@ class RefusalEngine(
             // refus DIRECT visible dans la partie lue est autorisé. Jamais d'options, d'interrupteurs
             // ni de validation sur une fenêtre incomplète ; le résultat restera « non vérifiable ».
             if (s.actions == 0 && s.lastOp == null && !s.optionsOpened) {
-                pick(s, a, ButtonKind.REFUSE)?.let { b ->
+                val noSiteRejectAll = didomiItemsOnly(s, a)
+                pick(s, a, ButtonKind.REFUSE) { !(noSiteRejectAll && isGlobalRefusal(it)) }?.let { b ->
                     s.method = RefusalMethod.DIRECT
                     s.truncatedDirectClick = true
                     return click(s, a, b, closing = true, "refus direct (capture incomplète) : « ${b.phrase} »")
@@ -804,7 +805,8 @@ class RefusalEngine(
         if (s.navigationBlocked && !blockedButClosing) {
             // Repli (21/11 au soir) : un « Tout refuser » visible
             // règle aussi la partie non lue de la liste. Jamais de validation dans ce cas.
-            if (s.closingClicks == 0 && s.actions < limits.maxActions) {
+            // Didomi (demande du 10/12) : jamais son « Refuser tout », même ici (relecture sécurité du 10/12).
+            if (s.closingClicks == 0 && s.actions < limits.maxActions && !didomiItemsOnly(s, a)) {
                 val global = pick(s, a, ButtonKind.REFUSE) { isGlobalRefusal(it) }
                     ?: pickHidden(s, a, ButtonKind.REFUSE) { isGlobalRefusal(it) }
                     ?: pickStuck(s, a, ButtonKind.REFUSE) { isGlobalRefusal(it) }.takeIf { s.refusalRevealed }
@@ -1016,7 +1018,8 @@ class RefusalEngine(
             // d'abord, puis chaque ligne. L'état n'étant pas publié, le résultat restera « non vérifiable ».
             if (choiceRows) {
                 (pick(s, a, ButtonKind.REFUSE) { it.isMaster && it.key !in s.doneKeys }
-                    ?: pick(s, a, ButtonKind.REFUSE) { it.key !in s.doneKeys && inChoiceRow(a, it) })?.let { b ->
+                    ?: pick(s, a, ButtonKind.REFUSE) { it.key !in s.doneKeys && inChoiceRow(a, it) })
+                    ?.takeUnless { itemsOnly && isGlobalRefusal(it) && it.phrase.startsWith("id:") }?.let { b ->
                     s.method = s.method ?: RefusalMethod.OPTIONS
                     s.refusalControlsActed = true
                     s.unreadableChoices++
@@ -1207,10 +1210,17 @@ class RefusalEngine(
             }
             // Essais du 10/12 (Didomi, 18 h 41) : toutes les finalités déjà vues sur « Refuser » (boutons radio
             // relus sélectionnés, aucun « Accepter » sélectionné) sont des choix lisibles : l'enregistrement est
-            // permis, avec les autres contrôles ci-dessus (liste lue jusqu'en bas, partenaires ouverts).
+            // permis, avec les autres contrôles ci-dessus (liste lue jusqu'en bas). Relecture sécurité du 10/12 :
+            // seulement s'il n'existe AUCUNE page des partenaires (ni touchée ni à toucher) ; un onglet touché
+            // dont la page n'a pas été vue ne prouve rien.
             if (s.method == RefusalMethod.OPTIONS && s.seenToggles.isEmpty() &&
-                a.toggleStates.isEmpty() && !s.refusalControlsActed && !masterRefused && !radiosAllRefused(a)
+                a.toggleStates.isEmpty() && !s.refusalControlsActed && !masterRefused && !radiosReadableAndRefused(s, a)
             ) {
+                // Finalités toutes sur « Refuser », mais page des partenaires touchée sans être vue (ou pas encore
+                // touchée) : motif exact, et ces préférences ne sont pas notées « inutilisables ».
+                if (radiosAllRefused(a)) {
+                    return fallbackOr("finalités sur « Refuser », mais la page des partenaires n'a pas pu être lue ; validation bloquée par prudence")
+                }
                 // Consentmanager dans Firefox (22/11, 15 h 11) : réglages en sous-pages, rien de lisible ici.
                 // Sur cette plateforme, le refus du premier écran ne sera plus mis en attente (jusqu'au
                 // redémarrage du service) : le « Tout refuser » du site sera utilisé directement.
@@ -1466,6 +1476,13 @@ class RefusalEngine(
      * Page de choix radio seulement (aucun interrupteur), où chaque « Refuser » lu est déjà sélectionné,
      * aucun « Accepter » n'est sélectionné ni d'état inconnu, et aucun radio coché n'est inconnu.
      */
+    /** Finalités toutes relues sur « Refuser », dans une fenêtre sans page des partenaires (voir la validation). */
+    private fun radiosReadableAndRefused(s: Session, a: ScreenAnalysis): Boolean {
+        val ok = s.visitedTabs.isEmpty() && a.buttons(ButtonKind.VENDOR_TAB).isEmpty() && radiosAllRefused(a)
+        if (ok) s.radiosAllRefusedSeen = true
+        return ok
+    }
+
     private fun radiosAllRefused(a: ScreenAnalysis): Boolean {
         val refusals = a.buttons(ButtonKind.RADIO_REFUSE)
         return a.toggleStates.isEmpty() && refusals.isNotEmpty() && refusals.all { it.selected == true } &&
@@ -1936,6 +1953,8 @@ class RefusalEngine(
                 s.invertedOff.isNotEmpty() -> "${s.invertedOff.size} option(s) d'opposition (« Ne pas vendre », « Je m'oppose »…) laissée(s) désactivée(s) : à activer à la main"
                 else -> "${s.knownOnUntried().size} interrupteur(s) vu(s) activé(s) sans avoir pu être désactivé(s)"
             }
+        } else if (status == OutcomeStatus.OPTIONS_SUCCESS && reason == null && s.seenToggles.isEmpty() && s.radiosAllRefusedSeen) {
+            "chaque finalité relue sur « Refuser » ; aucune page des partenaires dans la fenêtre"
         } else if (status == OutcomeStatus.OPTIONS_SUCCESS && reason == null && s.seenToggles.isEmpty()) {
             "choix global « Bloquer » vu sélectionné ; aucun interrupteur dans la fenêtre"
         } else if (status == OutcomeStatus.UNVERIFIED && reason == null) {
@@ -2031,6 +2050,7 @@ class RefusalEngine(
         /** Relectures faites avant de conclure que des choix radio ne sont pas sélectionnés (10/12). */
         var radioSettleWaits = 0
         var greyedConfirmRevealed = false
+        var radiosAllRefusedSeen = false
         var greyedConfirmWaits = 0
         val radioAcceptSelected = HashSet<String>()
         val radioUnknown = HashSet<String>()

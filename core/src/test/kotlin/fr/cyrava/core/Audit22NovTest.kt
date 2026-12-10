@@ -80,6 +80,20 @@ class Audit22NovTest {
         assertFalse(o.success)
     }
 
+    /** Relecture sécurité du 10/12 (n° 3) : défilement bloqué sur Didomi, le repli « Tout refuser » ne vaut plus. */
+    @Test
+    fun `n1 - Didomi, defilement bloque - jamais le Tout refuser du site`() {
+        val app = object : FakeApp("com.android.chrome") {
+            val inner = EndlessList(withRefuseAll = true)
+            override fun build(): SnapshotNode = inner.render()
+            override fun scrollIsBlocked(container: UiNode) = true
+        }
+        val clock = FakeClock()
+        val r = runEngine(app, engine(clock, complete = true), clock)
+        assertTrue("jamais « Tout refuser » sur Didomi : ${r.acts.map { it.description }}", r.acts.none { it.description.contains("tout refuser") })
+        assertFalse(r.outcome?.success ?: false)
+    }
+
     @Test
     fun `n1 - liste jamais lue jusqu'en bas, sans Tout refuser - aucun clic de validation`() {
         val app = EndlessList(withRefuseAll = false)
