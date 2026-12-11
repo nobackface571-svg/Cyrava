@@ -11,16 +11,18 @@ reviews:
   profile: "chill"
   poem: false
   high_level_summary: true
-  instructions: |
-    Règles de sécurité du projet CYRAVA à vérifier en priorité (voir CLAUDE.md) :
-    - Aucune permission INTERNET, aucune télémétrie, aucun SDK publicitaire.
-    - L'appli ne doit jamais cliquer sur une acceptation, un achat ou un abonnement
-      (seules exceptions : les formules exactes de SelectionConfirm.kt, quand tout est refusé).
-    - Un fichier de règles importé ne doit jamais pouvoir introduire une acceptation.
-    - Les champs de saisie et de mot de passe ne doivent jamais être lus.
-    - Tout texte visible ajouté ou modifié doit l'être dans les 4 fichiers strings.xml
-      (français, anglais, espagnol, allemand).
-    - Aucune donnée personnelle (nom, adresse mail, adresse IP) ne doit apparaître dans le dépôt.
+  path_instructions:
+    - path: "**"
+      instructions: |
+        Règles de sécurité du projet CYRAVA à vérifier en priorité (voir CLAUDE.md) :
+        - Aucune permission INTERNET, aucune télémétrie, aucun SDK publicitaire.
+        - L'appli ne doit jamais cliquer sur une acceptation, un achat ou un abonnement
+          (seules exceptions : les formules exactes de SelectionConfirm.kt, quand tout est refusé).
+        - Un fichier de règles importé ne doit jamais pouvoir introduire une acceptation.
+        - Les champs de saisie et de mot de passe ne doivent jamais être lus.
+        - Tout texte visible ajouté ou modifié doit l'être dans les 4 fichiers strings.xml
+          (français, anglais, espagnol, allemand).
+        - Aucune donnée personnelle (nom, adresse mail, adresse IP) ne doit apparaître dans le dépôt.
   path_filters:
     - "!**/build/**"
     - "!gradle/wrapper/**"
