@@ -249,7 +249,8 @@ class NodeSnapshotter(private val service: AccessibilityService, private val rul
             val stateDescription = if (!protected && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 info.stateDescription?.toString()
             } else null
-            // API 36 : information complémentaire d'accessibilité, conservée pour diagnostic seulement.
+            // API 36 : information complémentaire d'accessibilité. Jamais un état ; libellé d'un élément cliquable ou
+            // cochable sans autre texte seulement (voir labelTexts, GitHub 10/12).
             val supplementalDescription = if (!protected && Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
                 info.supplementalDescription?.toString()
             } else null

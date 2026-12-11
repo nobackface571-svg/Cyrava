@@ -53,7 +53,10 @@ interface UiNode {
     val isExpandable: Boolean
     /** Description d'état fournie par l'appli (« coché », « activé »…), si elle existe (Android 11+). */
     val stateDescription: String?
-    /** Description complémentaire Android 16 (diagnostic uniquement, jamais interprétée comme un état). */
+    /**
+     * Description complémentaire Android 16. Jamais interprétée comme un état ; sert de libellé seulement à un
+     * élément cliquable ou cochable sans autre texte (voir [labelTexts]).
+     */
     val supplementalDescription: String?
     /** Rôle exposé par une WebView (ex. « checkBox », « switch »), si disponible. */
     val webRole: String?
@@ -183,9 +186,26 @@ fun UiNode.isDescendantOf(other: UiNode): Boolean = ancestors().any { it === oth
 /** Textes bruts (texte puis description) d'un nœud, hors champs mot de passe. */
 fun UiNode.ownTexts(): List<String> {
     if (isPassword || isEditable || isAccessibilityDataSensitive || insideProtectedSubtree) return emptyList()
+    return labelTexts(text, contentDescription, supplementalDescription, actionable = isClickable || isCheckable)
+}
+
+/**
+ * Libellés d'un élément : texte, puis description. Règle PARTAGÉE par l'analyse ([ownTexts]) et par la relecture
+ * de la cible juste avant un clic (service Android) : les deux doivent lire exactement le même libellé.
+ *
+ * GitHub, fenêtre « Manage cookie preferences » (Chrome, 10/12) : les boutons radio « Accept » / « Reject » n'ont
+ * ni texte ni description ; leur nom n'est que dans la description complémentaire (Android 16). Elle sert de
+ * libellé, seulement pour un élément actionnable (cliquable ou cochable) qui n'a aucun autre texte : la
+ * description complémentaire d'une page entière (son titre, sur la WebView) n'est jamais lue comme libellé.
+ * L'appelant ne passe jamais rien d'un champ de saisie, d'un mot de passe ni de ce qu'ils contiennent.
+ */
+fun labelTexts(text: String?, contentDescription: String?, supplementalDescription: String?, actionable: Boolean): List<String> {
     val out = ArrayList<String>(2)
     text?.takeIf { it.isNotBlank() }?.let { out.add(it) }
     contentDescription?.takeIf { it.isNotBlank() && it != text }?.let { out.add(it) }
+    if (out.isEmpty() && actionable) {
+        supplementalDescription?.takeIf { it.isNotBlank() }?.let { out.add(it) }
+    }
     return out
 }
 

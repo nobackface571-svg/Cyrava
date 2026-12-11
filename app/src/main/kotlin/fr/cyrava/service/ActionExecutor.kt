@@ -18,6 +18,7 @@ import fr.cyrava.core.SafetyGuard
 import fr.cyrava.core.ScrollSettle
 import fr.cyrava.core.TargetCheck
 import fr.cyrava.core.UiNode
+import fr.cyrava.core.labelTexts
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
@@ -125,6 +126,13 @@ class ActionExecutor(
                 }
             }
             is ClickTarget.Point -> {
+                // Relecture CodeRabbit du 11/12 (PR n° 32) : l'interdiction d'appui aux coordonnées vaut aussi pour une
+                // cible « appui » (pas seulement pour le secours d'une action d'accessibilité). Choix hors de la partie
+                // visible de la boîte, validation : aucun appui, jamais.
+                if (!op.allowTapFallback || op.offscreen) {
+                    blocked.add("appui aux coordonnées interdit pour cette cible")
+                    return false
+                }
                 val info = capture.info(t.node)
                 if (abstain(pkg, t.node, info, forGesture = true, op.selectionConfirm)) return false
                 if (op.isToggle && (info == null || !info.isStillChecked())) {
@@ -181,10 +189,17 @@ class ActionExecutor(
                 }
                 // Comme dans l'instantané : rien n'est lu dans un champ de saisie ou de mot de passe.
                 if (n.isPassword || n.isEditable) return
-                val text = n.text?.toString()
-                val description = n.contentDescription?.toString()
-                text?.takeIf { it.isNotBlank() }?.let { texts.add(it) }
-                description?.takeIf { it.isNotBlank() && it != text }?.let { texts.add(it) }
+                // Même règle que l'analyse (labelTexts) : sans elle, un « Reject » nommé seulement dans la
+                // description complémentaire (GitHub, 10/12) passait pour « libellé modifié » et n'était jamais touché.
+                val supplemental = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
+                    n.supplementalDescription?.toString()
+                } else null
+                texts.addAll(
+                    labelTexts(
+                        n.text?.toString(), n.contentDescription?.toString(), supplemental,
+                        actionable = n.isClickable || n.isCheckable,
+                    ),
+                )
                 for (i in 0 until n.childCount) {
                     val child = n.getChild(i) ?: continue
                     try {
@@ -284,16 +299,24 @@ class ActionExecutor(
         }
 
         // Repli par geste, mesuré lui aussi (certaines WebView refusent l'action native).
-        if (!swipe(op.container.bounds, capture.screen.packageName, op.container, info)) return ScrollOutcome.BLOCKED
-        // Le balayage se termine doigt immobile (pas d'élan) : une liste posée peut être reconnue tôt,
-        // mais seulement si cet arrêt du doigt a bien eu lieu.
-        when (settle(info, initialGeometry, earlySettle = lastSwipeHeld).result) {
-            ScrollSettle.Verdict.SETTLED, ScrollSettle.Verdict.MOVED -> return ScrollOutcome.MOVED
-            ScrollSettle.Verdict.UNREADABLE -> {
-                blocked.add("défilement impossible à mesurer")
-                return ScrollOutcome.BLOCKED
+        // Relecture CodeRabbit du 11/12 (PR n° 32) : le geste reste dans op.fallbackArea (conteneur réduit à la
+        // boîte de cookies), jamais dans les bornes brutes du conteneur, qui peuvent dépasser la boîte.
+        if (swipeAreaUsable(op.fallbackArea)) {
+            if (!swipe(op.fallbackArea, capture.screen.packageName, op.container, info)) return ScrollOutcome.BLOCKED
+            // Le balayage se termine doigt immobile (pas d'élan) : une liste posée peut être reconnue tôt,
+            // mais seulement si cet arrêt du doigt a bien eu lieu.
+            when (settle(info, initialGeometry, earlySettle = lastSwipeHeld).result) {
+                ScrollSettle.Verdict.SETTLED, ScrollSettle.Verdict.MOVED -> return ScrollOutcome.MOVED
+                ScrollSettle.Verdict.UNREADABLE -> {
+                    blocked.add("défilement impossible à mesurer")
+                    return ScrollOutcome.BLOCKED
+                }
+                ScrollSettle.Verdict.UNCHANGED, null -> Unit
             }
-            ScrollSettle.Verdict.UNCHANGED, null -> Unit
+        } else if (nativeFirst) {
+            // Natif déjà essayé sans effet, et aucun geste possible dans la boîte : on s'arrête là.
+            blocked.add("geste de repli refusé : zone hors de la fenêtre de cookies")
+            return ScrollOutcome.BLOCKED
         }
         // Le geste n'a rien fait alors que le natif avait été sauté : on lui redonne sa chance.
         if (!nativeFirst) {
@@ -448,7 +471,7 @@ class ActionExecutor(
     ): Boolean {
         lastSwipeHeld = false
         if (windowAbstain(packageName, expectedWindow, info)) return false
-        if (area.isEmpty || area.height < 50) return false
+        if (!swipeAreaUsable(area)) return false
         val x = area.centerX.toFloat()
         val endY = area.top + area.height * 0.25f
         val path = Path().apply {
@@ -469,6 +492,9 @@ class ActionExecutor(
         // Le défilement a eu lieu ; son effet réel est mesuré ensuite (géométrie ou nouvelle capture).
         return true
     }
+
+    /** Zone assez grande pour un balayage (même seuil qu'avant : 50 px de haut). */
+    private fun swipeAreaUsable(area: Bounds): Boolean = !area.isEmpty && area.height >= 50
 
     @Suppress("DEPRECATION")
     private fun AccessibilityNodeInfo.isStillChecked(): Boolean {
