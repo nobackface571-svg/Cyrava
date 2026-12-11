@@ -61,8 +61,12 @@ sealed interface Op {
     /** ACTION_EXPAND : déplie une section (accordéon) qui peut cacher des interrupteurs. */
     data class Expand(val node: UiNode, val label: String) : Op
 
-    /** ACTION_SCROLL_FORWARD sur le conteneur ; repli : balayage dans ses bornes. */
-    data class Scroll(val container: UiNode) : Op
+    /**
+     * ACTION_SCROLL_FORWARD sur le conteneur ; repli : balayage dans [fallbackArea], c'est-à-dire les bornes
+     * du conteneur réduites à la boîte de dialogue de cookies quand il y en a une (relecture CodeRabbit du
+     * 11/12, PR n° 32). Zone vide : aucun geste de repli, seul le défilement natif reste permis.
+     */
+    data class Scroll(val container: UiNode, val fallbackArea: Bounds = container.bounds) : Op
 
     /** Balayage vers le haut dans une zone (aucun conteneur défilable exposé). */
     data class Swipe(val area: Bounds, val window: UiNode) : Op
@@ -987,7 +991,7 @@ class RefusalEngine(
             // Google (07/12) : pas de liste d'interrupteurs, mais la zone défilante qui contient « Tout refuser ».
             val target = a.scrollTarget ?: a.searchScrollTarget?.takeIf { a.reachableRefusal }
             return if (target != null) {
-                scrollAct(s, a, Op.Scroll(target), "défilement vers « Tout refuser »")
+                scrollAct(s, a, scrollOp(a, target), "défilement vers « Tout refuser »")
             } else {
                 s.swipedWithoutContainer = true
                 scrollAct(s, a, Op.Swipe(swipeArea(a), a.root), "balayage vers « Tout refuser »")
@@ -1089,7 +1093,7 @@ class RefusalEngine(
                 noteScrollNovelty(s)
                 val target = a.scrollTarget
                 return if (target != null) {
-                    scrollAct(s, a, Op.Scroll(target), "défilement")
+                    scrollAct(s, a, scrollOp(a, target), "défilement")
                 } else {
                     s.swipedWithoutContainer = true
                     scrollAct(s, a, Op.Swipe(swipeArea(a), a.root), "balayage")
@@ -1332,7 +1336,7 @@ class RefusalEngine(
             s.confirmSearchScrolls++
             val target = a.searchScrollTarget
             if (target != null) {
-                return scrollAct(s, a, Op.Scroll(target), "défilement vers le bouton de validation")
+                return scrollAct(s, a, scrollOp(a, target), "défilement vers le bouton de validation")
             }
             return scrollAct(s, a, Op.Swipe(swipeArea(a), a.root), "balayage vers le bouton de validation")
         }
@@ -1785,6 +1789,26 @@ class RefusalEngine(
         if (p == null || p.isEmpty || p.height < MIN_SWIPE_PANEL_HEIGHT || p.width < MIN_SWIPE_PANEL_WIDTH) return outer
         val clipped = Bounds(maxOf(p.left, outer.left), maxOf(p.top, outer.top), minOf(p.right, outer.right), minOf(p.bottom, outer.bottom))
         return if (clipped.height < MIN_SWIPE_PANEL_HEIGHT || clipped.width < MIN_SWIPE_PANEL_WIDTH) outer else clipped
+    }
+
+    /**
+     * Défilement d'un conteneur. Relecture CodeRabbit du 11/12 (PR n° 32) : le conteneur est bien dans la boîte de
+     * cookies, mais ses bornes peuvent la dépasser (zone défilante plus haute que la boîte). Le geste de repli est
+     * donc limité à la partie commune avec la boîte (et la fenêtre) ; partie commune vide ou trop petite : aucun
+     * geste de repli. Sans boîte retenue, rien ne change.
+     */
+    internal fun scrollOp(a: ScreenAnalysis, container: UiNode): Op.Scroll {
+        val d = a.dialogBounds ?: return Op.Scroll(container)
+        val w = a.windowBounds
+        val c = container.bounds
+        val area = Bounds(
+            maxOf(c.left, d.left, w.left),
+            maxOf(c.top, d.top, w.top),
+            minOf(c.right, d.right, w.right),
+            minOf(c.bottom, d.bottom, w.bottom),
+        )
+        // Le seuil « trop petit » (50 px de haut) reste celui de l'exécuteur, comme avant pour un conteneur.
+        return Op.Scroll(container, if (area.isEmpty) Bounds.EMPTY else area)
     }
 
     /** Refus de toute la fenêtre : identifiant documenté ou formule d'au moins deux mots (« Tout refuser »). */

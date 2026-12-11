@@ -299,16 +299,24 @@ class ActionExecutor(
         }
 
         // Repli par geste, mesuré lui aussi (certaines WebView refusent l'action native).
-        if (!swipe(op.container.bounds, capture.screen.packageName, op.container, info)) return ScrollOutcome.BLOCKED
-        // Le balayage se termine doigt immobile (pas d'élan) : une liste posée peut être reconnue tôt,
-        // mais seulement si cet arrêt du doigt a bien eu lieu.
-        when (settle(info, initialGeometry, earlySettle = lastSwipeHeld).result) {
-            ScrollSettle.Verdict.SETTLED, ScrollSettle.Verdict.MOVED -> return ScrollOutcome.MOVED
-            ScrollSettle.Verdict.UNREADABLE -> {
-                blocked.add("défilement impossible à mesurer")
-                return ScrollOutcome.BLOCKED
+        // Relecture CodeRabbit du 11/12 (PR n° 32) : le geste reste dans op.fallbackArea (conteneur réduit à la
+        // boîte de cookies), jamais dans les bornes brutes du conteneur, qui peuvent dépasser la boîte.
+        if (swipeAreaUsable(op.fallbackArea)) {
+            if (!swipe(op.fallbackArea, capture.screen.packageName, op.container, info)) return ScrollOutcome.BLOCKED
+            // Le balayage se termine doigt immobile (pas d'élan) : une liste posée peut être reconnue tôt,
+            // mais seulement si cet arrêt du doigt a bien eu lieu.
+            when (settle(info, initialGeometry, earlySettle = lastSwipeHeld).result) {
+                ScrollSettle.Verdict.SETTLED, ScrollSettle.Verdict.MOVED -> return ScrollOutcome.MOVED
+                ScrollSettle.Verdict.UNREADABLE -> {
+                    blocked.add("défilement impossible à mesurer")
+                    return ScrollOutcome.BLOCKED
+                }
+                ScrollSettle.Verdict.UNCHANGED, null -> Unit
             }
-            ScrollSettle.Verdict.UNCHANGED, null -> Unit
+        } else if (nativeFirst) {
+            // Natif déjà essayé sans effet, et aucun geste possible dans la boîte : on s'arrête là.
+            blocked.add("geste de repli refusé : zone hors de la fenêtre de cookies")
+            return ScrollOutcome.BLOCKED
         }
         // Le geste n'a rien fait alors que le natif avait été sauté : on lui redonne sa chance.
         if (!nativeFirst) {
@@ -463,7 +471,7 @@ class ActionExecutor(
     ): Boolean {
         lastSwipeHeld = false
         if (windowAbstain(packageName, expectedWindow, info)) return false
-        if (area.isEmpty || area.height < 50) return false
+        if (!swipeAreaUsable(area)) return false
         val x = area.centerX.toFloat()
         val endY = area.top + area.height * 0.25f
         val path = Path().apply {
@@ -484,6 +492,9 @@ class ActionExecutor(
         // Le défilement a eu lieu ; son effet réel est mesuré ensuite (géométrie ou nouvelle capture).
         return true
     }
+
+    /** Zone assez grande pour un balayage (même seuil qu'avant : 50 px de haut). */
+    private fun swipeAreaUsable(area: Bounds): Boolean = !area.isEmpty && area.height >= 50
 
     @Suppress("DEPRECATION")
     private fun AccessibilityNodeInfo.isStillChecked(): Boolean {

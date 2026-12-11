@@ -49,15 +49,120 @@ class GestesHorsFenetre11DecTest {
     fun `interrupteur hors de la partie visible de la boite - aucun appui aux coordonnees`() {
         val a = ScreenAnalyzer(rules).analyze(dialogTree())
         assertNotEquals("la boîte de dialogue doit être retenue", null, a.dialogBounds)
+        // Relecture CodeRabbit (nitpick) : les DEUX interrupteurs doivent être reconnus, sinon le test ne prouve rien.
         val outside = a.checkedToggles.firstOrNull { it.node.text == "Mesure d'audience" }
-        if (outside != null) {
-            assertTrue("pas d'appui aux coordonnées hors de la boîte : ${outside.target}", outside.target !is ClickTarget.Point)
-            assertTrue(outside.noTapFallback)
-        }
+            ?: return fail("l'interrupteur hors de la partie visible n'a pas été reconnu : ${a.checkedToggles.map { it.node.text }}")
+        assertTrue("pas d'appui aux coordonnées hors de la boîte : ${outside.target}", outside.target !is ClickTarget.Point)
+        assertTrue(outside.noTapFallback)
         // Celui qui est dans la partie visible garde son appui aux coordonnées (il n'a pas de parent cliquable).
         val inside = a.checkedToggles.firstOrNull { it.node.text == "Publicité" }
-        if (inside != null) assertTrue("${inside.target}", inside.target is ClickTarget.Point)
-        assertTrue("aucun des deux interrupteurs n'a été reconnu", outside != null || inside != null)
+            ?: return fail("l'interrupteur visible n'a pas été reconnu : ${a.checkedToggles.map { it.node.text }}")
+        assertTrue("${inside.target}", inside.target is ClickTarget.Point)
+    }
+
+    /** Boîte de cookies posée sur une page dont le conteneur est cliquable, avec une zone défilante plus haute qu'elle. */
+    private fun dialogOnClickablePage(): SnapshotNode = node(
+        "android.widget.FrameLayout", clickable = true, bounds = Bounds(0, 0, 1080, 2400), children = listOf(
+            node(
+                "android.app.AlertDialog", bounds = Bounds(100, 400, 980, 1200), children = listOf(
+                    node("android.widget.TextView", text = "Nous et nos partenaires utilisons des cookies.", bounds = Bounds(120, 420, 960, 500)),
+                    node("android.widget.TextView", text = "Vos données personnelles", bounds = Bounds(120, 500, 960, 560)),
+                    node(
+                        "android.widget.ScrollView", scrollable = true, bounds = Bounds(120, 600, 960, 2000), children = listOf(
+                            node("android.widget.Switch", text = "Publicité", checkable = true, checked = true, bounds = Bounds(120, 700, 960, 780)),
+                        ),
+                    ),
+                    node("android.widget.Button", text = "Tout refuser", clickable = true, bounds = Bounds(120, 1100, 500, 1180)),
+                ),
+            ),
+        ),
+    ).assignKeys()
+
+    /**
+     * Cas relevé par CodeRabbit : dans la boîte, aucun autre élément actionnable que l'interrupteur hors écran,
+     * et le conteneur de la PAGE derrière est cliquable.
+     */
+    private fun offscreenSwitchTree(switchClickable: Boolean): SnapshotNode = node(
+        "android.widget.FrameLayout", clickable = true, bounds = Bounds(0, 0, 1080, 2400), children = listOf(
+            node(
+                "android.app.AlertDialog", bounds = Bounds(100, 400, 980, 1200), children = listOf(
+                    node("android.widget.TextView", text = "Nous et nos partenaires utilisons des cookies.", bounds = Bounds(120, 420, 960, 500)),
+                    node("android.widget.TextView", text = "Vos données personnelles", bounds = Bounds(120, 500, 960, 560)),
+                    node(
+                        "android.widget.ScrollView", scrollable = true, bounds = Bounds(120, 600, 960, 2000), children = listOf(
+                            node("android.widget.TextView", text = "Publicité", bounds = Bounds(120, 700, 960, 780)),
+                            node(
+                                "android.widget.Switch", text = "Mesure d'audience", checkable = true, checked = true,
+                                clickable = switchClickable, visible = false, bounds = Bounds(120, 2600, 960, 2680),
+                            ),
+                        ),
+                    ),
+                    node("android.widget.TextView", text = "Paramètres des cookies", bounds = Bounds(120, 1100, 500, 1180)),
+                ),
+            ),
+        ),
+    ).assignKeys()
+
+    @Test
+    fun `interrupteur hors ecran - le conteneur cliquable de la page derriere n'est jamais une cible`() {
+        // Avant la correction, la remontée vers un parent cliquable sortait de la boîte et retenait le conteneur
+        // de la page (#0) comme cible d'une action d'accessibilité (contre-preuve faite sur l'ancien code).
+        val a = ScreenAnalyzer(rules).analyze(offscreenSwitchTree(switchClickable = false))
+        assertNotEquals("la boîte de dialogue doit être retenue", null, a.dialogBounds)
+        val off = a.checkedToggles.firstOrNull { it.node.text == "Mesure d'audience" }
+            ?: return fail("l'interrupteur hors écran n'a pas été reconnu : ${a.checkedToggles.map { it.node.text }}")
+        // Il reste compté comme activé, mais sans aucune cible : ni la page, ni un appui aux coordonnées.
+        assertNull("cible hors de la boîte : ${off.target}", off.target)
+    }
+
+    @Test
+    fun `interrupteur hors ecran cliquable lui-meme - action directe conservee`() {
+        val a = ScreenAnalyzer(rules).analyze(offscreenSwitchTree(switchClickable = true))
+        assertNotEquals("la boîte de dialogue doit être retenue", null, a.dialogBounds)
+        val off = a.checkedToggles.firstOrNull { it.node.text == "Mesure d'audience" }
+            ?: return fail("l'interrupteur hors écran n'a pas été reconnu : ${a.checkedToggles.map { it.node.text }}")
+        val t = off.target
+        assertTrue("action directe sur l'interrupteur attendue : $t", t is ClickTarget.Node && t.node === off.node)
+        assertTrue(off.offscreen)
+    }
+
+    @Test
+    fun `defilement - le geste de repli reste dans la boite meme si la zone defilante la depasse`() {
+        val a = ScreenAnalyzer(rules).analyze(dialogOnClickablePage())
+        val dialog = a.dialogBounds ?: return fail("la boîte de dialogue doit être retenue")
+        val container = a.root.walk().first { it.className == "android.widget.ScrollView" }
+        val op = RefusalEngine(rules).scrollOp(a, container)
+        assertEquals(container, op.container)
+        // Exemple de CodeRabbit : zone défilante [120,600,960,2000], boîte jusqu'à y = 1200.
+        assertEquals(Bounds(120, 600, 960, 1200), op.fallbackArea)
+        assertTrue(op.fallbackArea.bottom <= dialog.bottom && op.fallbackArea.top >= dialog.top)
+        // Le geste part à 78 % de la zone : toujours dans la boîte (avant : y = 1692, hors de la boîte).
+        val startY = op.fallbackArea.top + op.fallbackArea.height * 0.78f
+        assertTrue("départ du geste $startY", startY < dialog.bottom)
+    }
+
+    @Test
+    fun `defilement - zone defilante entierement hors de la boite - aucun geste de repli`() {
+        val a = ScreenAnalyzer(rules).analyze(dialogOnClickablePage())
+        assertNotEquals(null, a.dialogBounds)
+        val outsideContainer = node("android.widget.ScrollView", scrollable = true, bounds = Bounds(0, 1300, 1080, 2400)).assignKeys()
+        assertTrue(RefusalEngine(rules).scrollOp(a, outsideContainer).fallbackArea.isEmpty)
+    }
+
+    @Test
+    fun `defilement - sans boite de dialogue retenue, rien ne change`() {
+        val tree = window(
+            node(
+                "android.widget.LinearLayout", children = listOf(
+                    text("Nous et nos partenaires utilisons des cookies."),
+                    node("android.widget.ScrollView", scrollable = true, bounds = Bounds(0, 200, 1080, 3000)),
+                ),
+            ),
+        )
+        val a = ScreenAnalyzer(rules).analyze(tree)
+        if (a.dialogBounds != null) return
+        val container = a.root.walk().first { it.className == "android.widget.ScrollView" }
+        assertEquals(container.bounds, RefusalEngine(rules).scrollOp(a, container).fallbackArea)
     }
 
     @Test

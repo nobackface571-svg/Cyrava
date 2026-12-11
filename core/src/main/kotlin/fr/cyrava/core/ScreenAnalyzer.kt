@@ -1056,11 +1056,11 @@ class ScreenAnalyzer(private val rules: Rules, private val guard: SafetyGuard = 
                 (r.kind == ButtonKind.REFUSE && (r.phrase.startsWith("id:") || TextNormalizer.wordCount(r.phrase) >= 2))
             val hiddenTarget = if (webContentOnly && footerKind && target == null && blocked == null &&
                 r.label !in toggleLabels && r.node.bounds.isEmpty
-            ) resolveSquashedButton(r.node) else null
+            ) resolveSquashedButton(r.node, boundary = consentDialog) else null
             val stuckTarget = if (webContentOnly && footerKind && target == null && hiddenTarget == null && blocked == null &&
                 r.label !in toggleLabels && !r.node.bounds.isEmpty && !r.node.isVisibleToUser && r.node !in browserUi &&
                 viewport != null && r.node.bounds.top >= viewport.bottom
-            ) resolveSquashedButton(r.node, requireEmpty = false) else null
+            ) resolveSquashedButton(r.node, requireEmpty = false, boundary = consentDialog) else null
             val key = if ((labelCounts[r.label] ?: 1) > 1) "${r.label}|${rowContext(r.node, canonTexts)}" else r.label
             // Un même bouton peut apparaître via son texte et sa description : on dédoublonne.
             val dedupe = "${r.kind}|${((target ?: hiddenTarget) as? ClickTarget.Node)?.node?.key ?: r.node.key}"
@@ -1205,7 +1205,7 @@ class ScreenAnalyzer(private val rules: Rules, private val guard: SafetyGuard = 
                 // Liste de 480 partenaires (Google UMP, 21/11 au soir) : les lignes hors de l'écran sont
                 // déjà dans l'arbre, avec leur état. Les décocher sans défiler évite des dizaines de
                 // balayages ; l'état est relu à la capture suivante, comme pour les autres.
-                val (offTarget, offBlocked) = resolveOffscreenToggle(t)
+                val (offTarget, offBlocked) = resolveOffscreenToggle(t, boundary = consentDialog)
                 checked.add(ToggleCandidate(t, sig, ownLabel, offTarget, offBlocked, offscreen = offTarget != null, noTapFallback = outsideDialogView(t)))
                 continue
             }
@@ -1435,8 +1435,10 @@ class ScreenAnalyzer(private val rules: Rules, private val guard: SafetyGuard = 
      * premier parent cliquable (4 niveaux max) qui ne contient aucun autre élément interactif. Toujours
      * une action d'accessibilité sur un nœud ([ClickTarget.Node]), jamais un appui aux coordonnées
      * (la position d'un élément hors écran ne veut rien dire). Le garde-fou s'applique.
+     * Relecture CodeRabbit du 11/12 (PR n° 32) : quand une boîte de dialogue de cookies est retenue
+     * ([boundary]), le parent cherché ne sort jamais de cette boîte (sinon : la page derrière).
      */
-    private fun resolveOffscreenToggle(toggle: UiNode): Pair<ClickTarget?, SafetyGuard.Verdict.Blocked?> {
+    private fun resolveOffscreenToggle(toggle: UiNode, boundary: UiNode? = null): Pair<ClickTarget?, SafetyGuard.Verdict.Blocked?> {
         if (toggle.isVisibleToUser || !toggle.isEnabled || toggleState(toggle) != true) return null to null
         fun guarded(n: UiNode): Pair<ClickTarget?, SafetyGuard.Verdict.Blocked?> =
             when (val v = guard.checkNode(n)) {
@@ -1447,6 +1449,7 @@ class ScreenAnalyzer(private val rules: Rules, private val guard: SafetyGuard = 
         var p = toggle.parent
         var depth = 0
         while (p != null && depth < 4) {
+            if (boundary != null && p !== boundary && !p.isDescendantOf(boundary)) break
             if (p.isClickable && p.isEnabled) {
                 val ancestor: UiNode = p
                 val othersInteractive = ancestor.walk().any {
@@ -1466,7 +1469,7 @@ class ScreenAnalyzer(private val rules: Rules, private val guard: SafetyGuard = 
      * autre élément interactif ni interrupteur. Toujours une action d'accessibilité sur un nœud, jamais
      * un appui aux coordonnées. Un bouton grisé n'a pas de cible. Le garde-fou s'applique.
      */
-    private fun resolveSquashedButton(node: UiNode, requireEmpty: Boolean = true): ClickTarget? {
+    private fun resolveSquashedButton(node: UiNode, requireEmpty: Boolean = true, boundary: UiNode? = null): ClickTarget? {
         if (!node.isEnabled || (requireEmpty && !node.bounds.isEmpty)) return null
         fun guarded(n: UiNode): ClickTarget? {
             if (n.walk().any { isToggle(it) || isRadioLike(it) }) return null
@@ -1476,6 +1479,8 @@ class ScreenAnalyzer(private val rules: Rules, private val guard: SafetyGuard = 
         var p = node.parent
         var depth = 0
         while (p != null && depth < 4) {
+            // Même limite que les interrupteurs hors écran : jamais un parent hors de la boîte de cookies.
+            if (boundary != null && p !== boundary && !p.isDescendantOf(boundary)) break
             if (p.isClickable) {
                 if (!p.isEnabled) return null
                 val ancestor: UiNode = p
