@@ -126,6 +126,13 @@ class ActionExecutor(
                 }
             }
             is ClickTarget.Point -> {
+                // Relecture CodeRabbit du 11/12 (PR n° 32) : l'interdiction d'appui aux coordonnées vaut aussi pour une
+                // cible « appui » (pas seulement pour le secours d'une action d'accessibilité). Choix hors de la partie
+                // visible de la boîte, validation : aucun appui, jamais.
+                if (!op.allowTapFallback || op.offscreen) {
+                    blocked.add("appui aux coordonnées interdit pour cette cible")
+                    return false
+                }
                 val info = capture.info(t.node)
                 if (abstain(pkg, t.node, info, forGesture = true, op.selectionConfirm)) return false
                 if (op.isToggle && (info == null || !info.isStillChecked())) {

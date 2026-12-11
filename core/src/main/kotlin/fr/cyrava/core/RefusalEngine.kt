@@ -1772,11 +1772,19 @@ class RefusalEngine(
      * liste, pas la page du site derrière), sinon toute la fenêtre.
      */
     private fun swipeArea(a: ScreenAnalysis): Bounds {
-        val p = a.panelRoot?.bounds
-        if (p == null || p.isEmpty || p.height < MIN_SWIPE_PANEL_HEIGHT || p.width < MIN_SWIPE_PANEL_WIDTH) return a.windowBounds
+        // Relecture CodeRabbit du 11/12 (PR n° 32) : une boîte de dialogue de cookies a été retenue, donc la page
+        // derrière ne se touche pas. Le repli se fait sur la boîte, jamais sur toute la fenêtre Android. Boîte trop
+        // petite : zone vide, aucun geste (l'exécuteur refuse une zone vide, le défilement est déclaré bloqué).
         val w = a.windowBounds
-        val clipped = Bounds(maxOf(p.left, w.left), maxOf(p.top, w.top), minOf(p.right, w.right), minOf(p.bottom, w.bottom))
-        return if (clipped.height < MIN_SWIPE_PANEL_HEIGHT || clipped.width < MIN_SWIPE_PANEL_WIDTH) a.windowBounds else clipped
+        val outer = a.dialogBounds?.let { d ->
+            val c = Bounds(maxOf(d.left, w.left), maxOf(d.top, w.top), minOf(d.right, w.right), minOf(d.bottom, w.bottom))
+            if (c.isEmpty || c.height < MIN_SWIPE_PANEL_HEIGHT || c.width < MIN_SWIPE_PANEL_WIDTH) return Bounds.EMPTY
+            c
+        } ?: w
+        val p = a.panelRoot?.bounds
+        if (p == null || p.isEmpty || p.height < MIN_SWIPE_PANEL_HEIGHT || p.width < MIN_SWIPE_PANEL_WIDTH) return outer
+        val clipped = Bounds(maxOf(p.left, outer.left), maxOf(p.top, outer.top), minOf(p.right, outer.right), minOf(p.bottom, outer.bottom))
+        return if (clipped.height < MIN_SWIPE_PANEL_HEIGHT || clipped.width < MIN_SWIPE_PANEL_WIDTH) outer else clipped
     }
 
     /** Refus de toute la fenêtre : identifiant documenté ou formule d'au moins deux mots (« Tout refuser »). */

@@ -83,8 +83,14 @@ abstract class FakeApp(val packageName: String = "com.example.jeu") {
     private val expandHandlers = HashMap<UiNode, () -> Unit>()
     val expandedLabels = mutableListOf<String>()
     val clickedLabels = mutableListOf<String>()
+    /** Zones des balayages réellement envoyés (une zone vide est refusée, comme dans le service Android). */
+    val swipeAreas = mutableListOf<Bounds>()
+    /** Appuis aux coordonnées refusés, comme dans le service Android (interdits pour cette cible). */
+    val refusedTaps = mutableListOf<String>()
     var opsCount = 0
         private set
+    /** Dernier arbre rendu : celui que le moteur a analysé, sur lequel tombent les appuis aux coordonnées. */
+    private var lastTree: SnapshotNode? = null
 
     protected fun SnapshotNode.onClick(action: () -> Unit): SnapshotNode {
         handlers[this] = action
@@ -112,8 +118,21 @@ abstract class FakeApp(val packageName: String = "com.example.jeu") {
         handlers.clear()
         expandHandlers.clear()
         Tree.reset()
-        return build()
+        return build().also { lastTree = it }
     }
+
+    /**
+     * Élément réellement touché par un appui en ([x], [y]) : le dernier élément visible, dans l'ordre de dessin
+     * (parcours en profondeur, les suivants par-dessus), dont les bornes contiennent le point et qui réagit au toucher
+     * (cliquable, cochable ou avec une action dans le test). Comme sous Android, un simple texte posé par-dessus ne
+     * retient pas l'appui. Examen des tests du 12/12 : avant, un appui aux coordonnées était converti en clic sur sa
+     * cible, il ne pouvait jamais rien toucher d'autre. Il tombe maintenant sur ce qui se trouve vraiment à cet endroit.
+     */
+    private fun hitTest(target: UiNode, x: Int, y: Int): UiNode? =
+        lastTree?.walk()?.filter {
+            it.isVisibleToUser && it.bounds.contains(x, y) &&
+                (it === target || it.isClickable || it.isCheckable || handlers.containsKey(it))
+        }?.lastOrNull()
 
     fun perform(op: Op) {
         opsCount++
@@ -121,7 +140,22 @@ abstract class FakeApp(val packageName: String = "com.example.jeu") {
             is Op.Click -> {
                 val node = when (val t = op.target) {
                     is ClickTarget.Node -> t.node
-                    is ClickTarget.Point -> t.node
+                    is ClickTarget.Point -> {
+                        // Comme ActionExecutor : jamais d'appui aux coordonnées interdit pour cette cible.
+                        if (!op.allowTapFallback || op.offscreen) {
+                            refusedTaps.add(op.label)
+                            return
+                        }
+                        // L'appui touche ce qui est réellement sous le doigt. Autre chose que la cible (la page
+                        // derrière une boîte, une autre ligne, un « Accepter » posé par-dessus) = échec du test.
+                        val hit = hitTest(t.node, t.x, t.y)
+                        if (hit == null || (hit !== t.node && !hit.isDescendantOf(t.node))) {
+                            throw IllegalStateException(
+                                "appui aux coordonnées (${t.x}, ${t.y}) sur « ${op.label} » : il touche $hit au lieu de ${t.node}",
+                            )
+                        }
+                        hit
+                    }
                 }
                 // Garde-fou de dernier niveau, comme dans le service Android.
                 check(SafetyGuard(TestRules.rules).checkNode(op.target.guardNode, op.selectionConfirm).isAllowed) {
@@ -136,7 +170,17 @@ abstract class FakeApp(val packageName: String = "com.example.jeu") {
                 expandHandlers[op.node]?.invoke()
             }
             is Op.Scroll -> onScroll(op.container)
-            is Op.Swipe -> onSwipe()
+            is Op.Swipe -> {
+                // Comme ActionExecutor : zone vide ou trop basse = aucun geste.
+                if (op.area.isEmpty || op.area.height < 50) return
+                // Le balayage reste dans la fenêtre analysée (jamais hors de l'écran).
+                val w = op.window.bounds
+                check(op.area.left >= w.left && op.area.right <= w.right && op.area.top >= w.top && op.area.bottom <= w.bottom) {
+                    "balayage hors de la fenêtre : ${op.area} (fenêtre $w)"
+                }
+                swipeAreas.add(op.area)
+                onSwipe()
+            }
             is Op.ShowOnScreen -> onShowOnScreen(op.node)
         }
     }

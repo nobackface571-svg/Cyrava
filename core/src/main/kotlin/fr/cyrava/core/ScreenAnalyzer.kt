@@ -208,6 +208,11 @@ class ScreenAnalysis(
     val fullScreenPanel: Boolean = false,
     /** Page entière : un vrai bouton de refus ou d'acceptation y est visible (une validation seule ne suffit pas). */
     val pageWideChoice: Boolean = false,
+    /**
+     * Boîte de dialogue de cookies retenue (relecture CodeRabbit du 11/12, PR n° 32) : quand elle existe, aucun
+     * geste ne doit en sortir. Un balayage reste dans ses bornes, jamais sur toute la fenêtre Android.
+     */
+    val dialogBounds: Bounds? = null,
 ) {
     /**
      * Identifiant technique d'une plateforme précise (« didomi », « onetrust »…), pas un marqueur générique
@@ -738,7 +743,9 @@ class ScreenAnalyzer(private val rules: Rules, private val guard: SafetyGuard = 
             if (isToggle(n) || isRadioRefuse(n)) return true
             if (!localAction(n)) return false
             return allCanonTexts[n].orEmpty().any { label ->
-                label in DIALOG_ONLY_CONFIRMS || kindPhrases.any { (kind, phrases) ->
+                // « Save changes » ne qualifie pas une boîte à lui seul (relecture CodeRabbit du 11/12) : il faut un vrai
+                // choix de cookies. Sinon une boîte de réglages de compte serait prise pour une fenêtre de cookies.
+                kindPhrases.any { (kind, phrases) ->
                     kind != ButtonKind.ACCEPT && kind != ButtonKind.BACK && kind != ButtonKind.RADIO_REFUSE && match(label, phrases) != null
                 }
             }
@@ -1040,7 +1047,9 @@ class ScreenAnalyzer(private val rules: Rules, private val guard: SafetyGuard = 
                 // déclenchée par coordonnées : elle exige un vrai contrôle cliquable/parent.
                 val allowTap = r.kind != ButtonKind.VENDOR_TAB &&
                     r.kind != ButtonKind.BACK && r.kind != ButtonKind.CONFIRM
-                resolveTarget(r.node, allowTap)
+                // Relecture CodeRabbit du 11/12 : jamais d'appui aux coordonnées hors de la partie visible de la boîte
+                // de cookies (il toucherait la page derrière). Une action d'accessibilité reste possible.
+                resolveTarget(r.node, allowTap && !outsideDialogView(r.node), boundary = consentDialog)
             }
             // Pied de fenêtre écrasé sous la barre du navigateur (voir ButtonCandidate.hiddenTarget).
             val footerKind = r.kind == ButtonKind.CONFIRM || r.kind == ButtonKind.GLOBAL_REJECT ||
@@ -1085,7 +1094,7 @@ class ScreenAnalyzer(private val rules: Rules, private val guard: SafetyGuard = 
                 // Un refus ou une ouverture d'options n'est jamais un onglet de catégorie (relecture du 23/11).
                 if (match(label, rules.refuse) != null || match(label, rules.globalReject) != null || match(label, rules.options) != null) continue
                 if (!tabLabels.add(label)) continue
-                val (target, blocked) = if (tab.isEnabled) resolveTarget(tab, allowTap = false) else (null to null)
+                val (target, blocked) = if (tab.isEnabled) resolveTarget(tab, allowTap = false, boundary = consentDialog) else (null to null)
                 categoryTabs.add(
                     ButtonCandidate(
                         ButtonKind.VENDOR_TAB, "categorie", label, tab, target, blocked, "categorie|$label",
@@ -1190,7 +1199,8 @@ class ScreenAnalyzer(private val rules: Rules, private val guard: SafetyGuard = 
             }
             // Activé mais grisé : impossible à décocher. Il reste compté comme activé (jamais « refusé »).
             if (!t.isEnabled) continue
-            val (target, blocked) = resolveTarget(t, allowTap = true, forToggle = true)
+            // Même règle que les boutons : pas d'appui aux coordonnées hors de la partie visible de la boîte.
+            val (target, blocked) = resolveTarget(t, allowTap = !outsideDialogView(t), forToggle = true, boundary = consentDialog)
             if (target == null && blocked == null && !t.isVisibleToUser) {
                 // Liste de 480 partenaires (Google UMP, 21/11 au soir) : les lignes hors de l'écran sont
                 // déjà dans l'arbre, avec leur état. Les décocher sans défiler évite des dizaines de
@@ -1361,6 +1371,7 @@ class ScreenAnalyzer(private val rules: Rules, private val guard: SafetyGuard = 
             pageWide = pageWide,
             fullScreenPanel = fullScreenPanel,
             pageWideChoice = pageWideChoice,
+            dialogBounds = consentDialog?.bounds,
         )
     }
 
@@ -1377,6 +1388,11 @@ class ScreenAnalyzer(private val rules: Rules, private val guard: SafetyGuard = 
         node: UiNode,
         allowTap: Boolean,
         forToggle: Boolean = false,
+        /**
+         * Boîte de dialogue de cookies retenue (relecture CodeRabbit du 11/12) : le parent cliquable cherché ne
+         * doit jamais être hors de cette boîte (ce serait un élément de la page derrière).
+         */
+        boundary: UiNode? = null,
     ): Pair<ClickTarget?, SafetyGuard.Verdict.Blocked?> {
         // Un élément hors écran ne doit jamais être actionné depuis un instantané.
         // Il pourra être réévalué après un défilement qui l'aura rendu visible.
@@ -1394,6 +1410,7 @@ class ScreenAnalyzer(private val rules: Rules, private val guard: SafetyGuard = 
         var p = node.parent
         var depth = 0
         while (p != null && depth < 4) {
+            if (boundary != null && p !== boundary && !p.isDescendantOf(boundary)) break
             if (p.isClickable && p.isEnabled && p.isVisibleToUser && !p.bounds.isEmpty) {
                 val ancestor: UiNode = p
                 val othersInteractive = ancestor.walk().any {
