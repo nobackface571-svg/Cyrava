@@ -14,6 +14,21 @@ Règles du projet et répartition des rôles (Claude uniquement depuis le 20/11/
 - Naviguer sur le site GitHub depuis le téléphone est très difficile : pour chaque action à faire
   sur GitHub ou CodeMagic, donner l'adresse (URL) complète et cliquable de la page exacte.
 
+## Ne jamais valider son propre code par défaut (demande du 11/12/2026)
+
+Ne jamais dire « c'est bon », « ça marche » ou « tu peux fusionner » sans preuve. Pour chaque
+réponse technique (code, correction, pull request, réglage) :
+
+1. **Hypothèses** : lister ce qu'on a supposé.
+2. **Niveau de confiance** : faible, moyen ou élevé, avec la raison.
+3. **Échecs possibles** : donner au moins 3 façons dont le code peut échouer.
+4. **Tests contradictoires** : proposer les tests qui prouveraient qu'on a tort.
+5. **Non vérifié** : signaler explicitement ce qui n'a pas pu être vérifié.
+
+En cas de doute, le dire clairement. Ces points restent courts et en mots simples.
+Exception pour le point 5 : ne jamais écrire qu'une modification n'a « pas été essayée sur le
+téléphone » (règle de sécurité ci-dessous) ; le propriétaire fait lui-même ces essais.
+
 ## Règles de sécurité non négociables
 
 - Aucune permission `INTERNET`, aucune télémétrie, aucun SDK publicitaire : rien ne sort du
