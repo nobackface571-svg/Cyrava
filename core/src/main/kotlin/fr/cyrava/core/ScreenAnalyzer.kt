@@ -279,6 +279,15 @@ private val PAGE_START_KINDS = setOf(
 /** Marqueurs d'identifiant trop courants pour désigner une plateforme sur un simple bouton (01/12). */
 private val GENERIC_ID_MARKERS = setOf("cookie", "consent", "gdpr", "tcf")
 
+/** Identifiants documentés des préférences Didomi (voir staleDidomiNotice). */
+private val DIDOMI_PREFERENCES_IDS = setOf("btn-toggle-save", "btn-toggle-disagree", "btn-toggle-agree", "didomi-popup-preferences-title")
+
+/** Mots d'un identifiant de titre (« cmpboxheadline1 », « modal-title »…) : jamais d'appui aux coordonnées. */
+private val HEADING_ID_WORDS = listOf("headline", "heading", "title")
+
+/** Préfixe des boutons du premier écran Didomi (« didomi-notice-learn-more-button »…). */
+private const val DIDOMI_NOTICE_ID_PREFIX = "didomi-notice-"
+
 /** Boutons qui prouvent un vrai choix de consentement (pas une simple navigation). */
 private val SESSION_START_KINDS = setOf(
     ButtonKind.REFUSE, ButtonKind.GLOBAL_REJECT, ButtonKind.ACCEPT, ButtonKind.CONFIRM, ButtonKind.RADIO_REFUSE,
@@ -490,13 +499,34 @@ class ScreenAnalyzer(private val rules: Rules, private val guard: SafetyGuard = 
         val result = HashMap<UiNode, Pair<String, String>>()
         val groups = LinkedHashMap<UiNode, MutableList<UiNode>>()
         radios.forEach { r -> radioGroupOf(r)?.let { g -> groups.getOrPut(g) { ArrayList() }.add(r) } }
-        for (group in groups.values) {
+        for ((groupNode, group) in groups) {
             if (group.size != 2) continue
             for ((refuse, other) in listOf(group[0] to group[1], group[1] to group[0])) {
                 pairPhrase(texts[refuse].orEmpty(), texts[other].orEmpty(), refuseWords)?.let { result[refuse] = it }
+                yesNoRadioPhrase(groupNode, refuse, other, texts)?.let { result[refuse] = it }
             }
         }
         return result
+    }
+
+    /**
+     * Préférences Didomi de France TV (Firefox, 12/12) : le choix global est une paire de boutons RADIO
+     * « Vous autorisez : Non | Oui ». « Non » n'est retenu comme refus que si : groupe d'exactement deux radios,
+     * l'un exactement « Non », l'autre exactement « Oui », et la question écrite DANS le groupe existe et ne
+     * porte pas sur un refus (« Refuser la mesure ? » : « Non » y garderait les cookies). Sinon : rien.
+     */
+    private fun yesNoRadioPhrase(group: UiNode, refuse: UiNode, other: UiNode, texts: Map<UiNode, List<String>>): Pair<String, String>? {
+        val no = texts[refuse].orEmpty().firstOrNull { it in YES_NO_REFUSALS } ?: return null
+        if (texts[refuse].orEmpty().any { it !in YES_NO_REFUSALS }) return null
+        if (texts[other].orEmpty().none { it in YES_NO_ACCEPTS } || texts[other].orEmpty().any { it !in YES_NO_ACCEPTS }) return null
+        val question = group.walk()
+            .filter { n -> n !== refuse && n !== other && !n.isDescendantOf(refuse) && !n.isDescendantOf(other) }
+            .flatMap { texts[it].orEmpty().asSequence() }
+            .joinToString(" ")
+        if (question.isBlank()) return null
+        if (YES_NO_NEGATIVE_WORDS.any { w -> question.split(' ').any { it.startsWith(w) } }) return null
+        if (Inversions.find(question) != null) return null
+        return no to no
     }
 
     private fun pairPhrase(refuseLabels: List<String>, otherLabels: List<String>, refuseWords: List<String>): Pair<String, String>? {
@@ -579,7 +609,12 @@ class ScreenAnalyzer(private val rules: Rules, private val guard: SafetyGuard = 
         allNodes.forEach { n ->
             allCanonTexts[n] = n.ownTexts().map(TextNormalizer::canonical).filter { it.isNotEmpty() }
         }
-        val browserUi: Set<UiNode> = if (webContentOnly) browserInterface(root) else emptySet()
+        // Essais du 12/12 (Firefox, Didomi : France TV, MétéoMédia) : après « Paramétrer », le premier écran de
+        // Didomi reste dans l'arbre d'accessibilité, annoncé visible, à côté des préférences ouvertes. Plus petit,
+        // il était pris pour la fenêtre de cookies : les préférences étaient ignorées, « Paramétrer » recliqué, puis
+        // « bouton de validation introuvable ». Quand les préférences Didomi sont là (identifiants documentés), ce
+        // premier écran est ignoré comme l'interface du navigateur : jamais lu, jamais touché.
+        val browserUi: Set<UiNode> = (if (webContentOnly) browserInterface(root) else emptySet()) + staleDidomiNotice(allNodes)
 
         // Détermine le plus petit sous-arbre qui contient à la fois les indices de consentement
         // visibles et un vrai contrôle d'action. Les liens de pied de page et le texte d'article
@@ -641,6 +676,9 @@ class ScreenAnalyzer(private val rules: Rules, private val guard: SafetyGuard = 
         fun yesNoPartner(n: UiNode): UiNode? = yesNoCache.getOrPut(n) {
             if (n.isPassword || n.isEditable || n.isAccessibilityDataSensitive || n.insideProtectedSubtree) return@getOrPut null
             if (isRadioLike(n) || n.isCheckable || !n.isEnabled || !visible(n)) return@getOrPut null
+            // Texte « Non » DANS un bouton radio (France TV, Firefox, 12/12) : c'est l'étiquette du radio, traité comme
+            // un choix radio (voir yesNoRadioPhrase), jamais comme un bouton « Non » qui fermerait la fenêtre.
+            if (n.ancestors().take(RADIO_GROUP_MAX_CLIMB).any(::isRadioLike)) return@getOrPut null
             if (allCanonTexts[n].orEmpty().none { it in YES_NO_REFUSALS }) return@getOrPut null
             // Élément cliquable qui porte le « Non » : il ne doit contenir aucun « Oui » (sélecteur à deux
             // positions en un seul élément : l'actionner pourrait passer sur « Oui », relecture sécurité du 27/11).
@@ -1422,7 +1460,7 @@ class ScreenAnalyzer(private val rules: Rules, private val guard: SafetyGuard = 
             p = p.parent
             depth++
         }
-        if (allowTap && node.isVisibleToUser && !node.bounds.isEmpty) {
+        if (allowTap && node.isVisibleToUser && !node.bounds.isEmpty && !isHeadingLike(node)) {
             // Essais du 10/12 : jamais d'appui là où une autre ligne ou un autre bouton se trouve aussi.
             if (TargetCheck.tapConflict(node, node.bounds.centerX, node.bounds.centerY, guard) != null) return null to null
             return guarded(ClickTarget.Point(node, node.bounds.centerX, node.bounds.centerY))
@@ -1499,6 +1537,46 @@ class ScreenAnalyzer(private val rules: Rules, private val guard: SafetyGuard = 
      * Nœuds de l'interface du navigateur (barre d'adresse, onglets, menu) : tout ce qui n'est pas
      * dans une WebView. Vide si l'écran ne contient aucune WebView (page native du navigateur).
      */
+    /**
+     * Titre d'une fenêtre, pas un bouton (essais du 12/12, Consentmanager dans Chrome) : le titre « Gérer les
+     * paramètres » (identifiant « cmpboxheadline1 ») des préférences était pris pour le bouton d'options et touché
+     * aux coordonnées. Un titre n'est jamais une cible d'appui : rôle web « heading », ou identifiant qui le nomme.
+     */
+    private fun isHeadingLike(node: UiNode): Boolean {
+        if (node.webRole?.equals("heading", ignoreCase = true) == true) return true
+        val id = node.viewId?.lowercase()?.substringAfterLast('/') ?: return false
+        return HEADING_ID_WORDS.any { id.contains(it) }
+    }
+
+    /**
+     * Premier écran Didomi resté dans l'arbre derrière les préférences ouvertes (essais du 12/12) : vide sans
+     * préférences Didomi. Le bloc ignoré est le plus grand ancêtre d'un bouton « didomi-notice-… » qui ne contient
+     * aucun élément des préférences : jamais la page entière ni les préférences elles-mêmes.
+     */
+    private fun staleDidomiNotice(allNodes: List<UiNode>): Set<UiNode> {
+        fun shortId(n: UiNode) = n.viewId?.lowercase()?.substringAfterLast('/')
+        val prefs = allNodes.filter { shortId(it) in DIDOMI_PREFERENCES_IDS }
+        if (prefs.isEmpty()) return emptySet()
+        val notices = allNodes.filter { shortId(it)?.startsWith(DIDOMI_NOTICE_ID_PREFIX) == true }
+        if (notices.isEmpty()) return emptySet()
+        val prefsAncestors = java.util.Collections.newSetFromMap(java.util.IdentityHashMap<UiNode, Boolean>())
+        prefs.forEach { p -> prefsAncestors.add(p); p.ancestors().forEach { prefsAncestors.add(it) } }
+        val hidden = java.util.Collections.newSetFromMap(java.util.IdentityHashMap<UiNode, Boolean>())
+        for (n in notices) {
+            if (n in prefsAncestors) continue
+            var block = n
+            while (true) {
+                val parent = block.parent ?: break
+                if (parent in prefsAncestors) break
+                block = parent
+            }
+            // Bloc sans parent commun avec les préférences (arbres séparés) : prudence, rien n'est ignoré.
+            if (block.parent == null) continue
+            block.walk().forEach { hidden.add(it) }
+        }
+        return hidden
+    }
+
     private fun browserInterface(root: UiNode): Set<UiNode> {
         val pages = root.walk().filter { it.className.contains("WebView", ignoreCase = true) }.toList()
         if (pages.isEmpty()) return emptySet()

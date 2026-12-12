@@ -574,6 +574,8 @@
     <string name="reason_too_long_unverified">fenêtre trop longue pour être relue en entier : refus non vérifié</string>
     <string name="reason_unreadable_choices">%1$s choix « Refuser » / « Non » cliqué(s) dont l\'appli ne publie pas l\'état</string>
     <string name="reason_seen_on_untried">%1$s interrupteur(s) vu(s) activé(s) sans avoir pu être désactivé(s)</string>
+    <string name="reason_partial_unspecified">refus fait, mais la fenêtre n\'a pas pu être relue en entier pour le vérifier</string>
+    <string name="reason_opt_out_by_hand">refus possible seulement à la main : une option à désactiver n\'indique pas son état</string>
     <string name="reason_master_block">choix global « Bloquer » vu sélectionné ; aucun interrupteur dans la fenêtre</string>
     <string name="reason_unverified_closed">bouton de refus cliqué et fenêtre fermée ; l\'appli ne permet pas de vérifier l\'enregistrement</string>
     <string name="reason_direct_setting_off">refus direct : réglage « Refus complet » désactivé ; l\'appli ne permet pas de vérifier l\'enregistrement</string>

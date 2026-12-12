@@ -12,6 +12,27 @@ const val DIRECT_APP_UNUSABLE = "refus direct : préférences de cette appli jug
 const val DIRECT_UNVERIFIED_SUFFIX = " ; l'appli ne permet pas de vérifier l'enregistrement"
 const val DIRECT_NOTHING_TO_UNTICK = "refus direct : aucun bouton de préférences ni réglage à décocher trouvé"
 
+/** Refus partiel sans cause plus précise (essais du 12/12) : jamais « 0 interrupteur(s)… ». */
+const val PARTIAL_UNSPECIFIED = "refus fait, mais la fenêtre n'a pas pu être relue en entier pour le vérifier"
+
+/**
+ * Fenêtre qui demande de DÉSACTIVER une option pour refuser (essais du 12/12, jeu Z Route) : la case existe,
+ * mais elle n'indique pas son état. CYRAVA n'y touche pas (cliquer sur « D'accord » sans l'avoir désactivée
+ * reviendrait à accepter) ; le motif le dit au lieu de « aucune option de refus ».
+ */
+const val OPT_OUT_BY_HAND = "refus possible seulement à la main : une option à désactiver n'indique pas son état"
+
+/** Consignes « désactivez cette option pour refuser » (forme canonique : minuscules, sans accents). */
+internal val OPT_OUT_INSTRUCTIONS = listOf(
+    "desactivez cette option pour refuser",
+    "desactiver cette option pour refuser",
+    "decochez cette option pour refuser",
+    "decochez cette case pour refuser",
+    "disable this option to refuse",
+    "turn off this option to refuse",
+    "uncheck this box to refuse",
+)
+
 /**
  * Écran à traiter : la fenêtre active d'une appli surveillée.
  *
@@ -1134,7 +1155,13 @@ class RefusalEngine(
                 return finish(s, a, success = false, reason = reason, handedOver = handedOver)
             }
             if (s.method == null && !s.refusalControlsActed) {
-                if (a.toggleStates.isEmpty() && !masterRefused) {
+                // Essais du 12/12 : les préférences Didomi déjà ouvertes au début de la session (premier écran resté
+                // derrière, ignoré), chaque finalité déjà relue sur « Refuser » : ce sont de vrais choix de refus
+                // observés, pas « seulement un bouton de validation ». La suite (partenaires, garde-fous) s'applique.
+                val radiosRefused = a.buttons(ButtonKind.RADIO_REFUSE).let { rs ->
+                    rs.isNotEmpty() && rs.all { it.selected == true }
+                }
+                if (a.toggleStates.isEmpty() && !masterRefused && !radiosRefused) {
                     return fallbackOr("seul un bouton de validation est proposé : rien n'a été refusé, aucun clic")
                 }
                 s.method = RefusalMethod.OPTIONS
@@ -1840,11 +1867,20 @@ class RefusalEngine(
         (a.buttons(ButtonKind.REFUSE) + a.buttons(ButtonKind.GLOBAL_REJECT)).firstOrNull()?.let {
             return "bouton de refus « ${it.label} » reconnu, mais pas utilisable sans risque"
         }
+        if (asksToDisableOption(a)) return OPT_OUT_BY_HAND
         return if (a.buttons(ButtonKind.ACCEPT).isNotEmpty()) {
             "aucune option de refus (seulement « ${a.buttons(ButtonKind.ACCEPT).first().phrase} »)"
         } else {
             "aucun bouton de refus reconnu"
         }
+    }
+
+    /** La fenêtre explique qu'il faut désactiver une option pour refuser (voir [OPT_OUT_BY_HAND]). Texte lu seulement. */
+    private fun asksToDisableOption(a: ScreenAnalysis): Boolean {
+        val text = a.root.walk().filter { it.isVisibleToUser }
+            .flatMap { n -> n.ownTexts().asSequence().map(TextNormalizer::canonical) }
+            .joinToString("  ")
+        return OPT_OUT_INSTRUCTIONS.any { TextNormalizer.containsPhrase(text, it) }
     }
 
     private fun finish(
@@ -1986,7 +2022,13 @@ class RefusalEngine(
                 s.unreadableChoices > 0 -> "${s.unreadableChoices} choix « Refuser » / « Non » cliqué(s) dont l'appli ne publie pas l'état"
                 s.skippedCategories.isNotEmpty() -> "catégorie(s) de cookies non ouverte(s) : ${s.skippedCategories.size}"
                 s.invertedOff.isNotEmpty() -> "${s.invertedOff.size} option(s) d'opposition (« Ne pas vendre », « Je m'oppose »…) laissée(s) désactivée(s) : à activer à la main"
-                else -> "${s.knownOnUntried().size} interrupteur(s) vu(s) activé(s) sans avoir pu être désactivé(s)"
+                s.knownOnUntried().isNotEmpty() -> "${s.knownOnUntried().size} interrupteur(s) vu(s) activé(s) sans avoir pu être désactivé(s)"
+                // Essais du 12/12 (Consentmanager, Chrome) : « 0 interrupteur(s) vu(s) activé(s)… » s'affichait, un motif
+                // qui se contredit. Chaque autre cause de refus partiel a maintenant son propre motif.
+                s.unknownStateLeft() > 0 -> "état de ${s.unknownStateLeft()} interrupteur(s) non communiqué par l'appli, non vérifiés"
+                s.navigationBlocked -> "défilement impossible : certains interrupteurs peuvent être restés hors de la capture"
+                s.skippedNote != null -> s.skippedNote
+                else -> PARTIAL_UNSPECIFIED
             }
         } else if (status == OutcomeStatus.OPTIONS_SUCCESS && reason == null && s.seenToggles.isEmpty() && s.radiosAllRefusedSeen) {
             "chaque finalité relue sur « Refuser » ; aucune page des partenaires dans la fenêtre"
@@ -2113,6 +2155,9 @@ class RefusalEngine(
         fun anyActiveLeft(): Boolean = lastToggleStates.any { (sig, state) -> state != false && sig !in keptOn }
 
         /** Interrupteurs lus ACTIVÉS (dernier état connu), sans exception légitime, sur lesquels aucun clic n'a été tenté. */
+        /** Interrupteurs dont le dernier état lu est inconnu, sans exception légitime. */
+        fun unknownStateLeft(): Int = lastToggleStates.count { (sig, state) -> state == null && sig !in keptOn }
+
         fun knownOnUntried(): Set<String> =
             lastToggleStates.filter { (sig, state) -> state == true && sig !in keptOn && sig !in toggleAttempts }.keys
 

@@ -568,6 +568,8 @@
     <string name="reason_too_long_unverified">window too long to be read back in full: rejection not verified</string>
     <string name="reason_unreadable_choices">%1$s “Reject” / “No” choice(s) clicked whose state the app does not report</string>
     <string name="reason_seen_on_untried">%1$s switch(es) seen on that could not be turned off</string>
+    <string name="reason_partial_unspecified">rejection done, but the window could not be read back in full to verify it</string>
+    <string name="reason_opt_out_by_hand">rejection possible by hand only: an option to turn off does not show its state</string>
     <string name="reason_master_block">global “Block” choice seen selected; no switch in the window</string>
     <string name="reason_unverified_closed">reject button clicked and window closed; the app does not allow checking that it was saved</string>
     <string name="reason_direct_setting_off">direct rejection: “Full rejection” setting turned off; the app does not allow checking that it was saved</string>

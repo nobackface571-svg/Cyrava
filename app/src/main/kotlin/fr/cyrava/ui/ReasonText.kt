@@ -88,6 +88,7 @@ private fun reasonRes(id: String): Int? = when (id) {
     "refusal_unusable" -> R.string.reason_refusal_unusable
     "accept_only" -> R.string.reason_accept_only
     "no_refuse" -> R.string.reason_no_refuse
+    "opt_out_by_hand" -> R.string.reason_opt_out_by_hand
     "guard_sensitive" -> R.string.reason_guard_sensitive
     "guard_protected" -> R.string.reason_guard_protected
     "guard_foreign" -> R.string.reason_guard_foreign
@@ -100,6 +101,7 @@ private fun reasonRes(id: String): Int? = when (id) {
     "too_long_unverified" -> R.string.reason_too_long_unverified
     "unreadable_choices" -> R.string.reason_unreadable_choices
     "seen_on_untried" -> R.string.reason_seen_on_untried
+    "partial_unspecified" -> R.string.reason_partial_unspecified
     "master_block" -> R.string.reason_master_block
     "radios_all_refused" -> R.string.reason_radios_all_refused
     "unverified_closed" -> R.string.reason_unverified_closed
@@ -140,7 +142,7 @@ fun adviceRes(e: fr.cyrava.data.LogEntry): Int? {
         "prudent", "prudent_truncated", "new_interface_prudent" -> R.string.advice_prudent
         "closed_no_confirm", "window_left", "left_truncated" -> R.string.advice_closed
         "user_pause", "emergency_stop", "rules_changed", "service_interrupted", "service_stopped" -> null
-        "long_list_hold", "doubtful_hold", "doubtful_hold_detail", "unknown_hold", "unexplored_hold", "confirm_greyed", "save_greyed_didomi" -> R.string.advice_finish_by_hand
+        "long_list_hold", "doubtful_hold", "doubtful_hold_detail", "unknown_hold", "unexplored_hold", "confirm_greyed", "save_greyed_didomi", "opt_out_by_hand" -> R.string.advice_finish_by_hand
         else -> when (e.status) {
             fr.cyrava.core.OutcomeStatus.PARTIAL -> R.string.advice_partial
             fr.cyrava.core.OutcomeStatus.IMPOSSIBLE,
