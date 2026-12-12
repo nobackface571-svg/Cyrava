@@ -615,4 +615,10 @@
     <string name="intro_not_ok">needs checking</string>
     <string name="intro_ready">READY</string>
     <string name="intro_attention">NEEDS CHECKING</string>
+    <!-- Interface HUD (maquette du 12/12/2026) -->
+    <string name="hist_week_t">Last 7 days</string>
+    <string name="hist_week_total">%1$d window(s) handled in 7 days (observations not counted).</string>
+    <string name="apps_tile_monitored">Monitored</string>
+    <string name="apps_tile_observed">Observing</string>
+    <string name="apps_tile_installed">Installed</string>
 </resources>

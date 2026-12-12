@@ -136,6 +136,33 @@ fun AppsScreen(padding: PaddingValues) {
                     stringResource(R.string.apps_title),
                     stringResource(R.string.apps_subtitle, monitored.size),
                 )
+                // Compteurs lumineux (maquette HUD du 12/12/2026), tirés des réglages et de la liste réelle des applis.
+                val installed = remember(apps) {
+                    apps.orEmpty().count { SystemPackagePolicy.isMonitorable(it.packageName, context.packageName) }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    StatTile(
+                        value = "${monitored.size}",
+                        label = stringResource(R.string.apps_tile_monitored),
+                        accent = CyravaColors.Green,
+                        progress = if (installed > 0) monitored.size.toFloat() / installed else 0f,
+                        modifier = Modifier.weight(1f),
+                    )
+                    StatTile(
+                        value = "${observed.size}",
+                        label = stringResource(R.string.apps_tile_observed),
+                        accent = MaterialTheme.colorScheme.primary,
+                        progress = if (monitored.isNotEmpty()) observed.size.toFloat() / monitored.size else 0f,
+                        modifier = Modifier.weight(1f),
+                    )
+                    StatTile(
+                        value = if (apps == null) "—" else "$installed",
+                        label = stringResource(R.string.apps_tile_installed),
+                        accent = MaterialTheme.colorScheme.tertiary,
+                        progress = if (installed > 0) 1f else 0f,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
                 SectionCard(title = stringResource(R.string.apps_summary_t), icon = R.drawable.ic_info) {
                     BodyText(stringResource(R.string.apps_summary_intro, summary.selected))
                     ResultCategory.entries.forEach { c ->

@@ -550,3 +550,102 @@ fun ChecklistRow(
         }
     }
 }
+
+/**
+ * Jauge « radar » (maquette HUD du 12/12/2026) : cercles concentriques, balayage qui tourne, arc vert
+ * de la part [fraction] (entre 0 et 1, toujours calculée sur des données réelles) et [value] au centre.
+ */
+@Composable
+fun RadarGauge(fraction: Float, value: String, caption: String, modifier: Modifier = Modifier, size: Dp = 128.dp) {
+    val scheme = MaterialTheme.colorScheme
+    val grid = scheme.surfaceContainerHighest
+    val sweepColor = scheme.primary
+    val arc = CyravaColors.Green
+    val f = fraction.coerceIn(0f, 1f)
+    val motion = rememberInfiniteTransition(label = "radar")
+    val sweep by motion.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(tween(durationMillis = 4000, easing = LinearEasing), RepeatMode.Restart),
+        label = "balayage",
+    )
+    Box(modifier.size(size), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize()) {
+            val r = this.size.minDimension / 2f
+            val stroke = 4.dp.toPx()
+            val ringR = r - stroke
+            listOf(ringR, ringR * 0.68f, ringR * 0.38f).forEach { drawCircle(grid, radius = it, style = Stroke(1.dp.toPx())) }
+            drawLine(grid, Offset(center.x, center.y - ringR), Offset(center.x, center.y + ringR), strokeWidth = 1.dp.toPx())
+            drawLine(grid, Offset(center.x - ringR, center.y), Offset(center.x + ringR, center.y), strokeWidth = 1.dp.toPx())
+            rotate(sweep) {
+                drawCircle(
+                    brush = Brush.sweepGradient(
+                        0f to Color.Transparent,
+                        0.82f to Color.Transparent,
+                        1f to sweepColor.copy(alpha = 0.40f),
+                        center = center,
+                    ),
+                    radius = ringR,
+                )
+            }
+            if (f > 0f) {
+                drawArc(
+                    color = arc,
+                    startAngle = -90f,
+                    sweepAngle = 360f * f,
+                    useCenter = false,
+                    topLeft = Offset(center.x - ringR, center.y - ringR),
+                    size = Size(ringR * 2, ringR * 2),
+                    style = Stroke(width = stroke, cap = StrokeCap.Round),
+                )
+            }
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(value, fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Black, fontSize = 24.sp, color = scheme.onSurface, maxLines = 1)
+            Text(
+                caption.uppercase(),
+                style = MaterialTheme.typography.labelSmall,
+                fontSize = 9.sp,
+                letterSpacing = 1.5.sp,
+                color = arc,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+/**
+ * Petit graphique en barres des 7 derniers jours (maquette HUD du 12/12/2026). [values] vient de
+ * l'historique réel ; la dernière barre (aujourd'hui) est dorée. Aucune barre quand tout vaut 0.
+ */
+@Composable
+fun WeekBars(values: List<Int>, labels: List<String>, modifier: Modifier = Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    val max = (values.maxOrNull() ?: 0).coerceAtLeast(1)
+    Row(
+        modifier = modifier.fillMaxWidth().height(86.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.Bottom,
+    ) {
+        values.forEachIndexed { i, v ->
+            val today = i == values.lastIndex
+            val color = if (today) scheme.tertiary else scheme.primary
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("$v", style = MaterialTheme.typography.labelSmall, fontSize = 10.sp, color = if (v > 0) color else scheme.onSurfaceVariant)
+                Spacer(Modifier.height(2.dp))
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(maxOf(48f * v / max, 2f).dp)
+                        .clip(RoundedCornerShape(topStart = 3.dp, topEnd = 8.dp))
+                        .background(
+                            if (v > 0) Brush.verticalGradient(listOf(color, color.copy(alpha = 0.45f)))
+                            else Brush.verticalGradient(listOf(scheme.surfaceContainerHighest, scheme.surfaceContainerHighest)),
+                        ),
+                )
+                Spacer(Modifier.height(3.dp))
+                Text(labels.getOrElse(i) { "" }, style = MaterialTheme.typography.labelSmall, fontSize = 10.sp, color = scheme.onSurfaceVariant, maxLines = 1)
+            }
+        }
+    }
+}

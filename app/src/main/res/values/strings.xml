@@ -621,4 +621,10 @@
     <string name="intro_not_ok">à vérifier</string>
     <string name="intro_ready">PRÊT</string>
     <string name="intro_attention">À VÉRIFIER</string>
+    <!-- Interface HUD (maquette du 12/12/2026) -->
+    <string name="hist_week_t">7 derniers jours</string>
+    <string name="hist_week_total">%1$d fenêtre(s) traitée(s) en 7 jours (observations non comptées).</string>
+    <string name="apps_tile_monitored">Surveillées</string>
+    <string name="apps_tile_observed">En observation</string>
+    <string name="apps_tile_installed">Installées</string>
 </resources>

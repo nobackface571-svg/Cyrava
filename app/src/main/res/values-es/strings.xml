@@ -615,4 +615,10 @@
     <string name="intro_not_ok">por revisar</string>
     <string name="intro_ready">LISTO</string>
     <string name="intro_attention">POR REVISAR</string>
+    <!-- Interface HUD (maquette du 12/12/2026) -->
+    <string name="hist_week_t">Últimos 7 días</string>
+    <string name="hist_week_total">%1$d ventana(s) tratada(s) en 7 días (observaciones no contadas).</string>
+    <string name="apps_tile_monitored">Vigiladas</string>
+    <string name="apps_tile_observed">En observación</string>
+    <string name="apps_tile_installed">Instaladas</string>
 </resources>
