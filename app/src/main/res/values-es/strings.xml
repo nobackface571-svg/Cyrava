@@ -368,6 +368,12 @@
     <string name="set_notif_denied">CYRAVA no tiene permiso para mostrar notificaciones.</string>
     <string name="set_notif_open">Abrir los ajustes de notificaciones</string>
     <string name="set_theme">Tema</string>
+    <string name="set_intro">Animación de actualización</string>
+    <string name="set_intro_video">Vídeo del fénix</string>
+    <string name="set_intro_classic">Clásica</string>
+    <string name="set_intro_note">Se muestra una vez después de cada actualización, en el Centro de diagnóstico. «Clásica» recupera la animación anterior.</string>
+    <string name="set_intro_replay">Volver a ver la animación</string>
+    <string name="set_intro_replay_done">Se mostrará la próxima vez que abras el Centro de diagnóstico.</string>
     <string name="set_rules">Reglas de detección</string>
     <string name="set_rules_used">En uso: %1$s, versión %2$s (%3$d plataformas, %4$d frases de rechazo).</string>
     <string name="set_rules_note">Un archivo importado se comprueba antes de usarse: la protección de seguridad y el manejo de los interruptores siempre son los de la aplicación, y cada frase añadida debe parecerse a un verdadero botón de rechazo, de opciones o de confirmación. A la menor duda, el archivo se rechaza y no cambia nada.</string>

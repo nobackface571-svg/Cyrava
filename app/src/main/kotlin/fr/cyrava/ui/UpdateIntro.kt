@@ -4,6 +4,11 @@ import android.Manifest
 import android.content.Context
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
+import android.graphics.Matrix
+import android.graphics.SurfaceTexture
+import android.media.MediaPlayer
+import android.view.Surface
+import android.view.TextureView
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -32,8 +37,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
@@ -64,10 +73,13 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.edit
 import fr.cyrava.R
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.abs
@@ -80,12 +92,26 @@ import kotlin.math.sqrt
 /**
  * Animation de mise à jour du Centre de diagnostic (09/12/2026) : montrée UNE seule fois par version,
  * uniquement après une mise à jour (jamais à la première installation), uniquement dans le diagnostic.
- * Le numéro de version déjà animé est rangé dans un petit fichier de préférences à part ;
- * il ne contient rien d'autre et n'entre ni dans la sauvegarde des réglages ni dans les exports.
+ * Le numéro de version déjà animé est rangé dans un petit fichier de préférences à part, avec le style
+ * choisi (vidéo du phénix ou animation classique, 12/12/2026) et la demande « revoir l'animation » ;
+ * ce fichier n'entre ni dans la sauvegarde des réglages ni dans les exports.
  */
 object UpdateIntro {
     private const val PREFS = "cyrava_animation_maj"
     private const val KEY = "derniere_version_animee"
+    private const val KEY_VIDEO = "style_video"
+    private const val KEY_REPLAY = "revoir"
+
+    /** Vrai : vidéo du phénix (par défaut). Faux : l'animation classique d'avant (retour en arrière). */
+    fun useVideo(context: Context): Boolean =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_VIDEO, true)
+
+    fun setUseVideo(context: Context, value: Boolean) =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putBoolean(KEY_VIDEO, value) }
+
+    /** Demandé dans les réglages : l'animation repasse à la prochaine ouverture du Centre de diagnostic. */
+    fun replayNext(context: Context) =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putBoolean(KEY_REPLAY, true) }
 
     /**
      * Vrai si l'animation doit être montrée maintenant. Elle passe une fois par mise à jour installée :
@@ -95,6 +121,11 @@ object UpdateIntro {
      * même interrompue, elle ne revient qu'à la mise à jour suivante. Jamais après une 1re installation.
      */
     fun consume(context: Context, version: String): Boolean {
+        val replay = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        if (replay.getBoolean(KEY_REPLAY, false)) {
+            replay.edit { putBoolean(KEY_REPLAY, false) }
+            return true
+        }
         val info = packageInfo(context) ?: return false
         if (info.lastUpdateTime <= info.firstInstallTime) return false
         val key = "$version@${info.lastUpdateTime}"
@@ -137,7 +168,11 @@ fun UpdateIntroOverlay(
     checks: List<IntroCheck>,
     onFinished: () -> Unit,
     modifier: Modifier = Modifier,
+    useVideo: Boolean = false,
 ) {
+    // Vidéo du phénix (12/12/2026) : elle remplace l'envol dessiné ; la suite (anneau, contrôles) est la même.
+    var videoDone by remember { mutableStateOf(!useVideo) }
+    val videoFade = remember { Animatable(1f) }
     val ring = remember { Animatable(0f) }
     val logo = remember { Animatable(0f) }
     val sweep = remember { Animatable(0f) }
@@ -166,8 +201,16 @@ fun UpdateIntroOverlay(
     )
 
     LaunchedEffect(Unit) {
-        // 1. Le phénix part du bas de l'écran et s'envole jusqu'en haut.
-        flight.animateTo(1f, tween(FLIGHT_MS, easing = FastOutSlowInEasing))
+        if (useVideo) {
+            // 1. La vidéo se joue jusqu'au bout (au plus 15 s, même si le lecteur ne prévient jamais).
+            flight.snapTo(1f)
+            withTimeoutOrNull(VIDEO_MAX_MS) { snapshotFlow { videoDone }.first { it } }
+            videoDone = true
+            launch { videoFade.animateTo(0f, tween(600)) }
+        } else {
+            // 1. Le phénix part du bas de l'écran et s'envole jusqu'en haut.
+            flight.animateTo(1f, tween(FLIGHT_MS, easing = FastOutSlowInEasing))
+        }
         // 2. Une fois sorti de l'écran : anneau, emblème, balayage, contrôles, « PRÊT ».
         coroutineScope {
             launch { ring.animateTo(1f, tween(600, easing = FastOutSlowInEasing)) }
@@ -198,8 +241,15 @@ fun UpdateIntroOverlay(
             // Les touches ne traversent pas l'animation vers l'écran en dessous.
             .pointerInput(Unit) { detectTapGestures { } },
     ) {
-        if (flight.value < 1f) {
+        if (!useVideo && flight.value < 1f) {
             Canvas(Modifier.fillMaxSize()) { drawFlight(flight.value, wingPhase, emblem) }
+        }
+        if (useVideo && videoFade.value > 0f) {
+            IntroVideo(
+                onEnd = { videoDone = true },
+                alpha = videoFade.value,
+                modifier = Modifier.fillMaxSize(),
+            )
         }
         TextButton(
             onClick = onFinished,
@@ -332,6 +382,77 @@ fun UpdateIntroOverlay(
 
 private const val MAX_LINES = 4
 private const val FLIGHT_MS = 3600
+private const val VIDEO_MAX_MS = 15_000L
+
+/**
+ * Lecture de la vidéo du phénix (res/raw, rien ne passe par Internet). Une TextureView plutôt qu'une
+ * VideoView : elle suit la transparence (fondu de sortie). L'image remplit l'écran sans être déformée
+ * (recadrage centré). Lecteur en échec ou absent : [onEnd] est appelé, l'animation continue sans vidéo.
+ */
+@Composable
+private fun IntroVideo(onEnd: () -> Unit, alpha: Float, modifier: Modifier = Modifier) {
+    val end by rememberUpdatedState(onEnd)
+    val holder = remember { arrayOfNulls<MediaPlayer>(1) }
+    val surface = remember { arrayOfNulls<Surface>(1) }
+    DisposableEffect(Unit) {
+        onDispose {
+            holder[0]?.release()
+            holder[0] = null
+            surface[0]?.release()
+            surface[0] = null
+        }
+    }
+    AndroidView(
+        modifier = modifier,
+        factory = { ctx ->
+            TextureView(ctx).apply {
+                surfaceTextureListener = object : TextureView.SurfaceTextureListener {
+                    override fun onSurfaceTextureAvailable(st: SurfaceTexture, w: Int, h: Int) {
+                        val mp = try {
+                            MediaPlayer.create(ctx, R.raw.phenix_intro)
+                        } catch (_: RuntimeException) {
+                            null
+                        }
+                        if (mp == null) {
+                            end()
+                            return
+                        }
+                        holder[0] = mp
+                        surface[0] = Surface(st).also { mp.setSurface(it) }
+                        fitCenterCrop(this@apply, mp.videoWidth, mp.videoHeight)
+                        mp.setOnCompletionListener { end() }
+                        mp.setOnErrorListener { _, _, _ -> end(); true }
+                        mp.start()
+                    }
+
+                    override fun onSurfaceTextureSizeChanged(st: SurfaceTexture, w: Int, h: Int) {
+                        holder[0]?.let { fitCenterCrop(this@apply, it.videoWidth, it.videoHeight) }
+                    }
+
+                    override fun onSurfaceTextureDestroyed(st: SurfaceTexture): Boolean {
+                        holder[0]?.release()
+                        holder[0] = null
+                        surface[0]?.release()
+                        surface[0] = null
+                        return true
+                    }
+
+                    override fun onSurfaceTextureUpdated(st: SurfaceTexture) = Unit
+                }
+            }
+        },
+        update = { it.alpha = alpha },
+    )
+}
+
+/** Remplit la vue avec la vidéo sans la déformer : on agrandit autant en largeur qu'en hauteur, centré. */
+private fun fitCenterCrop(view: TextureView, videoW: Int, videoH: Int) {
+    val w = view.width.toFloat()
+    val h = view.height.toFloat()
+    if (w <= 0f || h <= 0f || videoW <= 0 || videoH <= 0) return
+    val s = max(w / videoW, h / videoH)
+    view.setTransform(Matrix().apply { setScale(videoW * s / w, videoH * s / h, w / 2f, h / 2f) })
+}
 
 /** Position de l'oiseau à l'instant [t] (0 = sous le bas de l'écran, 1 = sorti par le haut). */
 private fun DrawScope.flightPoint(t: Float, span: Float): Offset {

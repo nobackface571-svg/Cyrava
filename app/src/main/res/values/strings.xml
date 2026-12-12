@@ -373,6 +373,12 @@
     <string name="set_notif_denied">CYRAVA n\'a pas le droit d\'afficher de notifications.</string>
     <string name="set_notif_open">Ouvrir les réglages de notification</string>
     <string name="set_theme">Thème</string>
+    <string name="set_intro">Animation de mise à jour</string>
+    <string name="set_intro_video">Vidéo du phénix</string>
+    <string name="set_intro_classic">Classique</string>
+    <string name="set_intro_note">Montrée une fois après chaque mise à jour, dans le Centre de diagnostic. « Classique » remet l\'animation d\'avant.</string>
+    <string name="set_intro_replay">Revoir l\'animation</string>
+    <string name="set_intro_replay_done">Elle passera à la prochaine ouverture du Centre de diagnostic.</string>
     <string name="set_rules">Règles de détection</string>
     <string name="set_rules_used">Utilisées : %1$s, version %2$s (%3$d plateformes, %4$d formules de refus).</string>
     <string name="set_rules_note">Un fichier importé est contrôlé avant d\'être utilisé : le garde-fou et la gestion des interrupteurs restent toujours ceux de l\'appli, et chaque formule ajoutée doit ressembler à un vrai bouton de refus, d\'options ou de validation. Au moindre doute, le fichier est refusé et rien ne change.</string>
