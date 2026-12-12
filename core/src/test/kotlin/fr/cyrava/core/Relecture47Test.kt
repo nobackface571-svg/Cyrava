@@ -297,6 +297,53 @@ class Relecture47Test {
         assertTrue(engine.next(Screen(app.packageName, app.render())) is Step.Act)
     }
 
+    /**
+     * Travail du 12/12 récupéré le 23/12 : la reprise en main (défilement fait à la main) n'est PAS un arrêt. Sa courte
+     * pause ne touche que la fenêtre déjà vue, et « Oublier les fenêtres » l'efface. Régression trouvée en remettant le
+     * commit d'accord avec le 15/12 : la ligne qui garde la pause d'un arrêt d'urgence avait été perdue.
+     */
+    @Test fun `reprise en main - courte pause, effacee par oublier les fenetres`() {
+        val app = Bandeau()
+        val clock = FakeClock()
+        val engine = RefusalEngine(rules) { clock.now }
+        assertTrue(engine.next(Screen(app.packageName, app.render())) is Step.Act)
+        assertNotNull(engine.abort("défilement fait à la main : CYRAVA rend la main", withDiagnostic = true, userTakeover = true))
+        assertEquals("fenêtre déjà vue laissée de côté", Step.Idle, engine.next(Screen(app.packageName, app.render())))
+        engine.forgetHandledWindows()
+        assertTrue("pause effacée", engine.next(Screen(app.packageName, app.render())) is Step.Act)
+    }
+
+    @Test fun `reprise en main - la fenetre vue reste de cote 10 minutes`() {
+        val app = Bandeau()
+        val clock = FakeClock()
+        val engine = RefusalEngine(rules) { clock.now }
+        assertTrue(engine.next(Screen(app.packageName, app.render())) is Step.Act)
+        assertNotNull(engine.abort("défilement fait à la main : CYRAVA rend la main", userTakeover = true))
+        // Relecture sécurité du 23/12 : avec 20 s seulement, CYRAVA revenait sur la même fenêtre aussitôt.
+        clock.advance(rules.limits.cooldownMs + 1_000L)
+        assertEquals("toujours de côté après 21 s", Step.Idle, engine.next(Screen(app.packageName, app.render())))
+        clock.advance(rules.limits.failureCooldownMs)
+        assertTrue("pause écoulée", engine.next(Screen(app.packageName, app.render())) is Step.Act)
+    }
+
+    @Test fun `reprise en main - une autre fenetre de la meme appli reste traitee`() {
+        val app = Bandeau()
+        val clock = FakeClock()
+        val engine = RefusalEngine(rules) { clock.now }
+        assertTrue(engine.next(Screen(app.packageName, app.render())) is Step.Act)
+        assertNotNull(engine.abort("défilement fait à la main : CYRAVA rend la main", userTakeover = true))
+        clock.advance(rules.limits.cooldownMs + 1_000L)
+        val other = Tree.window(
+            group(
+                text("Ce site utilise des traceurs"),
+                text("Nous mesurons l'audience et affichons des publicités ciblées avec nos partenaires."),
+                button("Accepter"),
+                button("Continuer sans accepter"),
+            ),
+        )
+        assertTrue("autre fenêtre : pas d'arrêt de toute l'appli", engine.next(Screen(app.packageName, other)) is Step.Act)
+    }
+
     // --- 4. Notification « rien cliqué » seulement si rien n'a été fait ---------------------------------------------
 
     @Test fun `notification rien clique - seulement sans aucun geste ni interrupteur desactive`() {

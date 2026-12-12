@@ -527,6 +527,9 @@
     <string name="reason_budget_time">%1$s s time limit almost reached before saving</string>
     <string name="reason_timeout">%1$s s time limit exceeded</string>
     <string name="reason_stall">nothing had moved on screen for %1$s s</string>
+    <string name="reason_page_wide_scrolls">the whole page scrolled %1$s times with no separate cookie pop-up: stopped</string>
+    <string name="reason_blind_scrolls">%1$s scrolls without finding any choice: stopped</string>
+    <string name="reason_user_takeover">you scrolled the page yourself: CYRAVA handed control back to you</string>
     <string name="reason_scroll_impossible">scrolling impossible: some switches may have stayed outside the capture</string>
     <string name="reason_scroll_global">scrolling impossible: global rejection used, the end of the list was not read</string>
     <string name="reason_closed_no_confirm">the window closed without saving</string>

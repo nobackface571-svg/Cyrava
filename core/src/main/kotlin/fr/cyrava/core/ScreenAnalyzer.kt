@@ -1822,6 +1822,9 @@ class ScreenAnalyzer(private val rules: Rules, private val guard: SafetyGuard = 
             "declin", "deactiv", "unsubscr", "ablehn", "verweiger", "widersp", "abmeld", "rechaz", "rifiut",
             // Relecture sécurité du 13/12 : « Autorisez-vous l'arrêt du suivi ? » : « Non » garderait le suivi.
             "arret", "cess",
+            // Commit du 12/12 retrouvé (relecture sécurité, PR 40) : « Révoquer », « Limiter », « Restreindre »,
+            // « Se désinscrire », « Pas d'accord » : « Non » y garderait les cookies.
+            "revoqu", "revoc", "revok", "limit", "restrei", "restrict", "desinscri", "disagre", "desaccord", "widerruf",
         )
 
         /** Liens d'une ligne de choix, jamais lus comme la question (forme canonique). */
