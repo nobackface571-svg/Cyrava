@@ -528,6 +528,9 @@
     <string name="reason_budget_time">délai de %1$s s presque écoulé avant la validation</string>
     <string name="reason_timeout">délai de %1$s s dépassé</string>
     <string name="reason_stall">plus rien ne bougeait à l\'écran depuis %1$s s</string>
+    <string name="reason_page_wide_scrolls">la page entière a défilé %1$s fois sans fenêtre de cookies à part : arrêt</string>
+    <string name="reason_blind_scrolls">%1$s défilements sans aucun choix trouvé : arrêt</string>
+    <string name="reason_user_takeover">tu as fait défiler la page toi-même : CYRAVA t\'a rendu la main</string>
     <string name="reason_scroll_impossible">défilement impossible : certains interrupteurs peuvent être restés hors de la capture</string>
     <string name="reason_scroll_global">défilement impossible : refus global utilisé, la fin de la liste n\'a pas été lue</string>
     <string name="reason_closed_no_confirm">la fenêtre s\'est fermée sans validation</string>

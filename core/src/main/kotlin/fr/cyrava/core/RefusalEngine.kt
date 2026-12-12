@@ -398,12 +398,20 @@ class RefusalEngine(
      * Arrêt d'urgence (ou intervention de l'utilisateur) : termine la session en cours comme
      * « interrompue » et n'agit plus sur cette fenêtre pendant le délai de grace d'échec.
      */
-    fun abort(reason: String): Outcome? {
+    fun abort(reason: String, withDiagnostic: Boolean = false, userTakeover: Boolean = false): Outcome? {
         val s = session ?: return null
         val a = lastAnalysis ?: return null
-        val outcome = (finish(s, a, success = false, reason = reason, diagnostic = false, interrupted = true) as Step.Done).outcome
+        // [withDiagnostic] : pause de l'utilisateur en pleine session (12/12) ; le diagnostic montre ce que CYRAVA
+        // croyait traiter (par exemple une page entière prise pour une fenêtre de cookies).
+        val outcome = (finish(s, a, success = false, reason = reason, diagnostic = withDiagnostic, interrupted = true) as Step.Done).outcome
         // Aucune nouvelle action sur cette appli pendant le délai de grâce, quelle que soit la page affichée.
-        cooldowns[s.packageName] = (clock() + limits.failureCooldownMs) to setOf(ANY_WINDOW)
+        // Reprise en main (12/12) : seules les fenêtres déjà vues, et le délai court. Dans un navigateur, bloquer toute
+        // l'appli 10 minutes couperait CYRAVA sur tous les sites à cause d'un geste (relecture sécurité).
+        cooldowns[s.packageName] = if (userTakeover) {
+            (clock() + limits.cooldownMs) to s.seenKeys.toSet()
+        } else {
+            (clock() + limits.failureCooldownMs) to setOf(ANY_WINDOW)
+        }
         return outcome
     }
 
@@ -1783,6 +1791,22 @@ class RefusalEngine(
      * Il reste plafonné par page ([MAX_SCROLLS_PER_PAGE]), par session ([MAX_TOTAL_SCROLLS]) et par le délai.
      */
     private fun scrollAct(s: Session, a: ScreenAnalysis, op: Op, description: String): Step {
+        // Page GitHub de la PR 40 (12/12) : CYRAVA a fait défiler la page sans fin, jusqu'à la pause. Deux plafonds
+        // ne dépendent pas de ce que la page affiche :
+        // 1. Page entière dans un navigateur (pas une fenêtre à part) : quelques défilements au plus (assez pour
+        //    atteindre un « Tout refuser » plus bas, comme sur la page de consentement de Google).
+        //    Seulement sans identifiant de plateforme : des préférences Didomi en plein écran couvrent aussi toute la page
+        //    et peuvent demander des dizaines de défilements (relecture sécurité).
+        if (a.pageWide && !a.hasPlatformIdHint) {
+            if (s.pageWideScrolls >= MAX_PAGE_WIDE_SCROLLS) {
+                return finish(s, a, false, "page entière défilée $MAX_PAGE_WIDE_SCROLLS fois sans fenêtre de cookies à part : arrêt")
+            }
+            s.pageWideScrolls++
+        }
+        // 2. Défilements « à l'aveugle » : aucun clic, aucun interrupteur ni choix radio vu depuis le début.
+        if (s.totalScrolls >= MAX_BLIND_SCROLLS && s.actions == 0 && s.seenToggles.isEmpty() && s.radioSeen.isEmpty()) {
+            return finish(s, a, false, "$MAX_BLIND_SCROLLS défilements sans aucun choix trouvé : arrêt")
+        }
         s.totalScrolls++
         return act(s, a, listOf(op), PendingOp.Scroll, description, countsAsAction = false)
     }
@@ -1879,7 +1903,10 @@ class RefusalEngine(
     private fun asksToDisableOption(a: ScreenAnalysis): Boolean {
         val text = a.root.walk().filter { it.isVisibleToUser }
             .flatMap { n -> n.ownTexts().asSequence().map(TextNormalizer::canonical) }
-            .joinToString("  ")
+            .filter { it.isNotEmpty() }
+            // Relecture CodeRabbit (PR 40) : un seul espace entre les morceaux, sinon une consigne coupée en deux
+            // éléments (« Désactivez cette option » + « pour refuser ») n'était plus reconnue.
+            .joinToString(" ")
         return OPT_OUT_INSTRUCTIONS.any { TextNormalizer.containsPhrase(text, it) }
     }
 
@@ -2170,6 +2197,9 @@ class RefusalEngine(
         /** Défilements de toute la session (plafond anti-boucle, les défilements ne comptant pas comme actions). */
         var totalScrolls = 0
 
+        /** Défilements faits alors que le panneau retenu était la page entière d'un navigateur (12/12). */
+        var pageWideScrolls = 0
+
         /** Choix connus (interrupteurs + radios) au dernier défilement, et défilements sans nouveau choix. */
         var choicesAtLastScroll = -1
         var scrollsWithoutNews = 0
@@ -2274,6 +2304,10 @@ class RefusalEngine(
         const val MAX_TOTAL_SCROLLS = 400
         /** Défilements de suite sans aucun nouveau choix avant d'arrêter de défiler. */
         const val MAX_SCROLLS_WITHOUT_NEWS = 15
+        /** Page entière d'un navigateur (12/12, page GitHub de la PR 40) : défilements au plus par session. */
+        const val MAX_PAGE_WIDE_SCROLLS = 10
+        /** Défilements au plus sans aucun clic ni aucun choix vu (12/12). */
+        const val MAX_BLIND_SCROLLS = 20
         const val MAX_TOGGLES_PER_STEP = 80
         /** Sans aucun changement à l'écran pendant ce temps, la session s'arrête. */
         const val STALL_MS = 12_000L

@@ -522,6 +522,9 @@
     <string name="reason_budget_time">límite de tiempo de %1$s s casi alcanzado antes de guardar</string>
     <string name="reason_timeout">límite de tiempo de %1$s s superado</string>
     <string name="reason_stall">nada se había movido en pantalla durante %1$s s</string>
+    <string name="reason_page_wide_scrolls">la página entera se desplazó %1$s veces sin ventana de cookies aparte: detenido</string>
+    <string name="reason_blind_scrolls">%1$s desplazamientos sin encontrar ninguna opción: detenido</string>
+    <string name="reason_user_takeover">desplazaste la página tú mismo: CYRAVA te devolvió el control</string>
     <string name="reason_scroll_impossible">desplazamiento imposible: algunos interruptores pueden haber quedado fuera de la captura</string>
     <string name="reason_scroll_global">desplazamiento imposible: se usó el rechazo global, no se leyó el final de la lista</string>
     <string name="reason_closed_no_confirm">la ventana se cerró sin guardar</string>

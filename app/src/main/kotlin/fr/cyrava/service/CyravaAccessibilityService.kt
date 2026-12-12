@@ -15,6 +15,7 @@ import fr.cyrava.core.BrowserPolicy
 import fr.cyrava.core.ControlIssue
 import fr.cyrava.core.DiagnosticExport
 import fr.cyrava.core.DiagnosticThrottle
+import fr.cyrava.core.UserTakeover
 import fr.cyrava.core.IdlePacing
 import fr.cyrava.core.Outcome
 import fr.cyrava.core.Op
@@ -106,6 +107,7 @@ class CyravaAccessibilityService : AccessibilityService() {
 
     /** Évite une rafale de diagnostics automatiques lors du défilement d'une même fenêtre. */
     private val diagnosticThrottle = DiagnosticThrottle()
+    private val takeover = UserTakeover()
 
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -124,7 +126,7 @@ class CyravaAccessibilityService : AccessibilityService() {
                 wasEnabled = s.enabled
                 settings = s
                 applyPackageFilter()
-                if (pausedNow) stopSession("mise en pause par l'utilisateur")
+                if (pausedNow) stopSession("mise en pause par l'utilisateur", withDiagnostic = true)
             }
         }
         scope.launch {
@@ -186,6 +188,14 @@ class CyravaAccessibilityService : AccessibilityService() {
         if (getSystemService(PowerManager::class.java)?.isInteractive == false) return
         // Nouvelle fenêtre (dialogue, activité) : on repasse au rythme normal.
         if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) resetIdle()
+        // Reprise en main (12/12, page GitHub de la PR 40) : pendant une session, l'utilisateur fait remonter la
+        // page lui-même. CYRAVA s'arrête aussitôt et le note « interrompue » (voir UserTakeover).
+        if (event.eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED && sessionJob?.isActive == true &&
+            takeover.onScrolled("${event.windowId}/${event.className}/${event.maxScrollY}", event.scrollY, SystemClock.elapsedRealtime())
+        ) {
+            stopSession("défilement fait à la main : CYRAVA rend la main", withDiagnostic = true, userTakeover = true)
+            return
+        }
         if (sessionJob?.isActive == true || pendingJob?.isActive == true) return
         // Regroupement : au plus une analyse toutes les ~200 ms, même si l'appli émet en continu ;
         // ralenti par paliers (1 s, puis 3 s, puis 10 s) tant qu'aucune fenêtre de consentement n'est trouvée.
@@ -204,6 +214,7 @@ class CyravaAccessibilityService : AccessibilityService() {
 
     private fun startSession() {
         if (sessionJob?.isActive == true) return
+        takeover.reset()
         sessionJob = scope.launch(worker) {
             // Batterie (27/11) : durée de chaque passage, avec ou sans fenêtre de cookies.
             val started = SystemClock.elapsedRealtime()
@@ -287,6 +298,13 @@ class CyravaAccessibilityService : AccessibilityService() {
             while (currentCoroutineContext().isActive) {
                 val s = settings
                 if (!s.enabled) {
+                    // Pause pendant une session (12/12, page GitHub de la PR 40) : la session était effacée en
+                    // silence (engine.reset), avant que stopSession ne la journalise. Plus aucune trace dans
+                    // l'historique ni le diagnostic. Elle est désormais terminée comme « interrompue » et notée.
+                    // Relecture sécurité : écriture protégée de l'annulation (stopSession annule la session juste après).
+                    withContext(NonCancellable) {
+                        engine.abort("mise en pause par l'utilisateur", withDiagnostic = true)?.let { onOutcome(it) }
+                    }
                     engine.reset()
                     return
                 }
@@ -365,7 +383,13 @@ class CyravaAccessibilityService : AccessibilityService() {
                                 else -> Phase.CLICKS
                             }
                             listWork = phase == Phase.TOGGLES || phase == Phase.SCROLL
+                            // Seuls un clic ou « amener à l'écran » peuvent faire REMONTER la page : un défilement de
+                            // CYRAVA va toujours vers le bas et ne relance pas le délai de grâce (sinon, en défilement
+                            // continu, la reprise en main ne serait jamais vue).
+                            val mayMoveUp = step.ops.any { it !is Op.Scroll && it !is Op.Swipe }
+                            if (mayMoveUp) takeover.ownAction(SystemClock.elapsedRealtime())
                             val execution = timing.measure(phase) { executor.execute(step.ops, capture) }
+                            if (mayMoveUp) takeover.ownAction(SystemClock.elapsedRealtime())
                             engine.recordExecution(execution)
                             Log.d(TAG, "actions : demandées=${execution.requested}, acceptées par Android=${execution.executed}, bloquées=${execution.blocked}")
                             if (execution.navigationBlocked) engine.markNavigationBlocked()
@@ -384,7 +408,8 @@ class CyravaAccessibilityService : AccessibilityService() {
                     is Step.Done -> {
                         runActed = true
                         capture.close()
-                        onOutcome(step.outcome, timing.summary())
+                        // Résultat final : jamais perdu si la session est annulée pendant l'écriture (reprise en main).
+                        withContext(NonCancellable) { onOutcome(step.outcome, timing.summary()) }
                         return
                     }
                 }
@@ -412,7 +437,7 @@ class CyravaAccessibilityService : AccessibilityService() {
     }
 
     /** Interrompt immédiatement la session en cours (pause, arrêt d'urgence) et la journalise. */
-    private fun stopSession(reason: String) {
+    private fun stopSession(reason: String, withDiagnostic: Boolean = false, userTakeover: Boolean = false) {
         pendingJob?.cancel()
         sessionJob?.cancel()
         // Toujours la portée de l'application, jamais celle du service : onUnbind enchaîne
@@ -422,7 +447,7 @@ class CyravaAccessibilityService : AccessibilityService() {
         // Le fil de travail (worker) reste le même : le confinement du moteur est inchangé.
         refusBot.appScope.launch(worker) {
             if (!::engine.isInitialized) return@launch
-            engine.abort(reason)?.let { onOutcome(it) }
+            engine.abort(reason, withDiagnostic, userTakeover)?.let { onOutcome(it) }
         }
     }
 
@@ -633,8 +658,9 @@ class CyravaAccessibilityService : AccessibilityService() {
             // Fenêtre laissée à l'utilisateur (« À terminer à la main ») : le moteur fournit sa capture,
             // mais elle n'était jamais enregistrée (audit du 22/11) ; utile pour les longues listes.
             OutcomeStatus.HANDED_OVER,
-            // Seules les interruptions qui fournissent une capture (fenêtre disparue sans validation) :
-            // une pause ou un changement d'appli n'en fournit jamais.
+            // Seules les interruptions qui fournissent une capture : fenêtre disparue sans validation, et depuis
+            // le 12/12 la pause ou la reprise en main pendant une session (ce que CYRAVA croyait traiter).
+            // Un changement d'appli n'en fournit jamais.
             OutcomeStatus.INTERRUPTED,
         )
 

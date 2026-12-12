@@ -522,6 +522,9 @@
     <string name="reason_budget_time">Zeitlimit von %1$s s vor dem Speichern fast erreicht</string>
     <string name="reason_timeout">Zeitlimit von %1$s s überschritten</string>
     <string name="reason_stall">auf dem Bildschirm hatte sich %1$s s lang nichts bewegt</string>
+    <string name="reason_page_wide_scrolls">die ganze Seite wurde %1$s-mal gescrollt, ohne eigenes Cookie-Fenster: gestoppt</string>
+    <string name="reason_blind_scrolls">%1$s-mal gescrollt, ohne eine Auswahl zu finden: gestoppt</string>
+    <string name="reason_user_takeover">du hast die Seite selbst gescrollt: CYRAVA hat dir die Kontrolle zurückgegeben</string>
     <string name="reason_scroll_impossible">Scrollen unmöglich: Einige Schalter könnten außerhalb der Erfassung geblieben sein</string>
     <string name="reason_scroll_global">Scrollen unmöglich: globale Ablehnung verwendet, das Ende der Liste wurde nicht gelesen</string>
     <string name="reason_closed_no_confirm">das Fenster wurde ohne Speichern geschlossen</string>
