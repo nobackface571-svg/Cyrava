@@ -124,7 +124,8 @@ fun HistoryScreen(padding: PaddingValues) {
                 )
                 // Graphique des 7 derniers jours (maquette HUD du 12/12/2026), calculé sur l'historique réel :
                 // fenêtres traitées par jour, observations seules exclues (même règle que l'accueil).
-                val week = remember(entries) { Dashboard.from(entries).days }
+                val today = rememberToday()
+                val week = remember(entries, today) { Dashboard.from(entries).days }
                 val locale = LocalConfiguration.current.locales.get(0)
                 val perDay = week.map { it.stats.total - it.stats.observed }
                 SectionCard(title = stringResource(R.string.hist_week_t), icon = R.drawable.ic_history) {

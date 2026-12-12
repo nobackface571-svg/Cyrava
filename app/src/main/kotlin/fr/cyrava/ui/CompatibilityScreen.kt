@@ -123,7 +123,7 @@ fun CompatibilityScreen(padding: PaddingValues, onOpenDiagnostic: () -> Unit) {
                     )
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         CompatCount(reports.size, stringResource(R.string.cmp_followed), MaterialTheme.colorScheme.primary)
-                        CompatCount(reportsWithResult.size, stringResource(R.string.cmp_with_result), CyravaColors.Green)
+                        CompatCount(reportsWithResult.size, stringResource(R.string.cmp_with_result), cyravaGreen())
                         CompatCount(reports.count { it.monitored }, stringResource(R.string.cmp_monitored), MaterialTheme.colorScheme.tertiary)
                     }
                 }

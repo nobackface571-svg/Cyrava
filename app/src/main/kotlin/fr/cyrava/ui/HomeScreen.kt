@@ -147,7 +147,8 @@ fun HomeScreen(
     val openAccessibility = rememberAccessibilityOpener()
     val running by CyravaAccessibilityService.running.collectAsState()
     val entries by app.journal.entries.collectAsState()
-    val dashboard = remember(entries) { Dashboard.from(entries) }
+    val today = rememberToday()
+    val dashboard = remember(entries, today) { Dashboard.from(entries) }
     val handedOver = remember(entries) { entries.count { it.status == OutcomeStatus.HANDED_OVER } }
 
     // Ces états système sont relus à chaque retour dans l'appli (après un passage dans les réglages).
@@ -349,7 +350,7 @@ fun HomeScreen(
                 StatTile(
                     value = "$handedOver",
                     label = stringResource(R.string.home_tile_handover),
-                    accent = CyravaColors.Red,
+                    accent = cyravaRed(),
                     progress = share(handedOver),
                     modifier = Modifier.weight(1f),
                 )
@@ -479,20 +480,20 @@ private fun HudFrame(
         HudReadout(
             stringResource(R.string.hud_service),
             stringResource(if (running) R.string.hud_on else R.string.hud_off),
-            if (running) CyravaColors.Green else CyravaColors.Red,
+            if (running) cyravaGreen() else cyravaRed(),
             Modifier.align(Alignment.TopStart).padding(start = 10.dp, top = 24.dp),
         )
         HudReadout(
             stringResource(R.string.hud_battery),
             stringResource(if (batteryOk) R.string.hud_ok else R.string.hud_todo),
-            if (batteryOk) CyravaColors.Green else CyravaColors.Gold,
+            if (batteryOk) cyravaGreen() else cyravaGold(),
             Modifier.align(Alignment.TopEnd).padding(end = 10.dp, top = 24.dp),
             end = true,
         )
         HudReadout(
             stringResource(R.string.hud_profile),
             profile ?: "—",
-            CyravaColors.Gold,
+            cyravaGold(),
             Modifier.align(Alignment.BottomStart).padding(start = 10.dp, bottom = 24.dp),
         )
         HudReadout(

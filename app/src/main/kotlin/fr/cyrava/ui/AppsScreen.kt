@@ -144,7 +144,7 @@ fun AppsScreen(padding: PaddingValues) {
                     StatTile(
                         value = "${monitored.size}",
                         label = stringResource(R.string.apps_tile_monitored),
-                        accent = CyravaColors.Green,
+                        accent = cyravaGreen(),
                         progress = if (installed > 0) monitored.size.toFloat() / installed else 0f,
                         modifier = Modifier.weight(1f),
                     )

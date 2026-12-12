@@ -37,6 +37,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import java.time.LocalDate
+import java.time.ZoneId
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -90,6 +99,37 @@ object CyravaColors {
 /** Vrai quand le thème affiché est sombre (fond de la maquette). */
 @Composable
 fun isCyravaDark(): Boolean = MaterialTheme.colorScheme.background.luminance() < 0.5f
+
+/*
+ * Couleurs pour du TEXTE vert / or / rouge (relecture CodeRabbit, PR 38, 12/12/2026) : les couleurs vives
+ * de la maquette sont gardées en thème sombre ; en thème clair, elles deviennent illisibles sur fond
+ * clair (contraste 1,5 à 2,6 pour 1), d'où des teintes foncées (contraste 5 à 6 pour 1).
+ */
+@Composable
+fun cyravaGreen(): Color = if (isCyravaDark()) CyravaColors.Green else Color(0xFF0F7A4A)
+
+@Composable
+fun cyravaGold(): Color = if (isCyravaDark()) CyravaColors.Gold else Color(0xFF8A5A00)
+
+@Composable
+fun cyravaRed(): Color = if (isCyravaDark()) CyravaColors.Red else Color(0xFFB3261E)
+
+/**
+ * Date du jour, relue au retour dans l'appli et à chaque minuit (relecture CodeRabbit, PR 38) : sert de
+ * clé aux calculs « 7 derniers jours » / « aujourd'hui », sinon ils restent sur la veille après minuit.
+ */
+@Composable
+fun rememberToday(): LocalDate {
+    var today by remember { mutableStateOf(LocalDate.now()) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { today = LocalDate.now() }
+    LaunchedEffect(today) {
+        val zone = ZoneId.systemDefault()
+        val nextMidnight = today.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
+        delay((nextMidnight - System.currentTimeMillis()).coerceAtLeast(1_000L))
+        today = LocalDate.now()
+    }
+    return today
+}
 
 /**
  * Calque plein écran posé au-dessus de toute l'appli, barre d'onglets comprise (animation de mise à jour
