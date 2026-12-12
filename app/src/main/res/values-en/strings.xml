@@ -368,6 +368,12 @@
     <string name="set_notif_denied">CYRAVA isn\'t allowed to show notifications.</string>
     <string name="set_notif_open">Open notification settings</string>
     <string name="set_theme">Theme</string>
+    <string name="set_intro">Update animation</string>
+    <string name="set_intro_video">Phoenix video</string>
+    <string name="set_intro_classic">Classic</string>
+    <string name="set_intro_note">Shown once after each update, in the Diagnostic centre. “Classic” brings back the previous animation.</string>
+    <string name="set_intro_replay">Watch the animation again</string>
+    <string name="set_intro_replay_done">It will play the next time you open the Diagnostic centre.</string>
     <string name="set_rules">Detection rules</string>
     <string name="set_rules_used">In use: %1$s, version %2$s (%3$d platforms, %4$d reject phrases).</string>
     <string name="set_rules_note">An imported file is checked before use: the safety guard and switch handling always stay the app\'s own, and every added phrase must look like a real reject, options or confirm button. At the slightest doubt, the file is rejected and nothing changes.</string>
