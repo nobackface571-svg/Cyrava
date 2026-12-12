@@ -3,6 +3,13 @@ package fr.cyrava.ui
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.height
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.background
@@ -63,9 +70,20 @@ fun SectionCard(
         CardTone.WARNING -> listOf(scheme.tertiaryContainer, scheme.onTertiaryContainer, scheme.onTertiaryContainer, scheme.tertiary.copy(alpha = 0.45f))
         CardTone.ERROR -> listOf(scheme.errorContainer, scheme.onErrorContainer, scheme.onErrorContainer, scheme.error.copy(alpha = 0.45f))
     }
+    // Coins « cockpit » et petit angle lumineux en haut à gauche (maquette HUD du 12/12/2026).
+    val accent = if (tone == CardTone.NORMAL || tone == CardTone.OK) scheme.primary else borderColor
     Card(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
+        modifier = modifier
+            .fillMaxWidth()
+            .drawWithContent {
+                drawContent()
+                val len = 16.dp.toPx()
+                val w = 2.dp.toPx()
+                val o = 10.dp.toPx()
+                drawLine(accent, Offset(o, w), Offset(o + len, w), strokeWidth = w, cap = StrokeCap.Round)
+                drawLine(accent, Offset(w, o), Offset(w, o + len), strokeWidth = w, cap = StrokeCap.Round)
+            },
+        shape = HudShape,
         colors = CardDefaults.cardColors(containerColor = container),
         border = BorderStroke(1.dp, borderColor),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
@@ -104,7 +122,17 @@ fun SwitchRow(
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Spacer(Modifier.width(12.dp))
-        Switch(checked = checked, onCheckedChange = null, enabled = enabled)
+        // Interrupteur « énergie » : piste bleu vif et pastille blanche quand il est activé.
+        Switch(
+            checked = checked,
+            onCheckedChange = null,
+            enabled = enabled,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = Color.White,
+                checkedTrackColor = MaterialTheme.colorScheme.primary,
+                checkedBorderColor = MaterialTheme.colorScheme.primary,
+            ),
+        )
     }
 }
 
@@ -140,14 +168,24 @@ fun PageHeader(title: String, subtitle: String? = null, onBack: (() -> Unit)? = 
                 CyravaEmblem(size = 34.dp, decorative = true)
                 Spacer(Modifier.width(10.dp))
             }
-            // Titre de page doré en capitales, comme sur la maquette (chaque page a le sien).
+            // Titre de page doré en capitales, comme sur la maquette (chaque page a le sien), avec un halo.
             BrandTitle(
                 title,
-                fontSize = if (onBack != null) 17.sp else 19.sp,
-                letterSpacing = if (onBack != null) 1.5.sp else 2.sp,
+                fontSize = if (onBack != null) 17.sp else 20.sp,
+                letterSpacing = if (onBack != null) 1.5.sp else 2.5.sp,
+                glow = onBack == null,
                 modifier = Modifier.weight(1f).semantics { heading() },
             )
         }
+        // Trait lumineux bleu puis or sous le titre (maquette HUD du 12/12/2026).
+        val cyan = MaterialTheme.colorScheme.primary
+        val gold = MaterialTheme.colorScheme.tertiary
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(2.dp)
+                .background(Brush.horizontalGradient(listOf(cyan, gold.copy(alpha = 0.8f), Color.Transparent))),
+        )
         if (subtitle != null) {
             Text(
                 subtitle,
@@ -165,10 +203,16 @@ fun NavRow(title: String, subtitle: String?, @DrawableRes icon: Int, onClick: ()
             .padding(vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Card(shape = RoundedCornerShape(14.dp), colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.primaryContainer)) {
+        // Tuile d'icône « cockpit » : dégradé bleu, liseré bleu (maquette HUD du 12/12/2026).
+        val primary = MaterialTheme.colorScheme.primary
+        Box(
+            Modifier
+                .clip(HudShape)
+                .background(Brush.verticalGradient(listOf(primary.copy(alpha = 0.30f), MaterialTheme.colorScheme.primaryContainer)))
+                .border(1.dp, primary.copy(alpha = 0.55f), HudShape),
+        ) {
             Icon(painterResource(icon), contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(10.dp).size(21.dp))
+                tint = primary, modifier = Modifier.padding(10.dp).size(21.dp))
         }
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {

@@ -102,6 +102,14 @@
     <string name="home_tile_windows">Bearbeitete Fenster</string>
     <string name="home_tile_verified">Geprüfte Ablehnungen</string>
     <string name="home_tile_handover">Von Hand abschließen</string>
+    <string name="hud_service">Dienst</string>
+    <string name="hud_battery">Akku</string>
+    <string name="hud_profile">Profil</string>
+    <string name="hud_apps">Apps</string>
+    <string name="hud_on">Aktiv</string>
+    <string name="hud_off">Gestoppt</string>
+    <string name="hud_ok">OK</string>
+    <string name="hud_todo">Einrichten</string>
     <string name="home_profile_label">Profil</string>
     <string name="home_recent">Letzte Aktionen</string>
     <string name="home_see_all_short">Alle ansehen</string>
@@ -607,4 +615,10 @@
     <string name="intro_not_ok">prüfen</string>
     <string name="intro_ready">BEREIT</string>
     <string name="intro_attention">BITTE PRÜFEN</string>
+    <!-- Interface HUD (maquette du 12/12/2026) -->
+    <string name="hist_week_t">Letzte 7 Tage</string>
+    <string name="hist_week_total">%1$d Fenster in 7 Tagen bearbeitet (Beobachtungen nicht gezählt).</string>
+    <string name="apps_tile_monitored">Überwacht</string>
+    <string name="apps_tile_observed">Beobachtet</string>
+    <string name="apps_tile_installed">Installiert</string>
 </resources>

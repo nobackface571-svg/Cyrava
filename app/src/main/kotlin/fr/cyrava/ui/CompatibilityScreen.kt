@@ -1,6 +1,12 @@
 package fr.cyrava.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -104,24 +110,21 @@ fun CompatibilityScreen(padding: PaddingValues, onOpenDiagnostic: () -> Unit) {
         }
         item {
             SectionCard(title = stringResource(R.string.cmp_overview), icon = R.drawable.ic_phone) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    Column(Modifier.weight(1f)) {
-                        Text("${reports.size}", style = MaterialTheme.typography.headlineMedium,
-                            fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.primary)
-                        Text(stringResource(R.string.cmp_followed), style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    Column(Modifier.weight(1f)) {
-                        Text("${reportsWithResult.size}", style = MaterialTheme.typography.headlineMedium,
-                            fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.tertiary)
-                        Text(stringResource(R.string.cmp_with_result), style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    Column(Modifier.weight(1f)) {
-                        Text("${reports.count { it.monitored }}", style = MaterialTheme.typography.headlineMedium,
-                            fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.secondary)
-                        Text(stringResource(R.string.cmp_monitored), style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                // Radar (maquette HUD du 12/12/2026) : part des applis suivies qui ont déjà un résultat réel.
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    RadarGauge(
+                        fraction = if (reports.isNotEmpty()) reportsWithResult.size.toFloat() / reports.size else 0f,
+                        value = "${reportsWithResult.size}/${reports.size}",
+                        caption = stringResource(R.string.cmp_with_result),
+                    )
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        CompatCount(reports.size, stringResource(R.string.cmp_followed), MaterialTheme.colorScheme.primary)
+                        CompatCount(reportsWithResult.size, stringResource(R.string.cmp_with_result), cyravaGreen())
+                        CompatCount(reports.count { it.monitored }, stringResource(R.string.cmp_monitored), MaterialTheme.colorScheme.tertiary)
                     }
                 }
                 BodyText(stringResource(R.string.cmp_overview_note))
@@ -235,5 +238,17 @@ private fun AppReportCard(r: AppReport, settings: Settings?, onOpenDiagnostic: (
         ) {
             TextButton(onClick = onOpenDiagnostic) { Text(stringResource(R.string.cmp_open_diag)) }
         }
+    }
+}
+
+/** Ligne du bilan : pastille lumineuse, nombre, libellé (maquette HUD du 12/12/2026). */
+@Composable
+private fun CompatCount(n: Int, label: String, color: Color) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(9.dp).clip(CircleShape).background(color))
+        Spacer(Modifier.width(8.dp))
+        Text("$n", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, color = color)
+        Spacer(Modifier.width(6.dp))
+        Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

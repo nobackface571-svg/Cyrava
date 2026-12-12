@@ -19,7 +19,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.remember
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.runtime.getValue
@@ -65,10 +66,20 @@ fun MainScreen(requestedRoute: MutableState<String?>) {
         containerColor = Color.Transparent,
         bottomBar = {
             // Barre d'onglets de la maquette : fond nuit, fin trait bleu en haut, onglet actif en or.
-            val line = scheme.primary.copy(alpha = 0.2f)
+            // Maquette HUD du 12/12/2026 : trait doré lumineux au-dessus de l'onglet actif.
+            val line = scheme.primary.copy(alpha = 0.35f)
+            val gold = scheme.tertiary
+            val tabIndex = tab.ordinal
+            val tabCount = Tab.entries.size
             NavigationBar(
-                modifier = Modifier.drawBehind {
+                modifier = Modifier.drawWithContent {
+                    drawContent()
                     drawLine(line, Offset(0f, 0f), Offset(size.width, 0f), strokeWidth = 1.dp.toPx())
+                    val cell = size.width / tabCount
+                    val cx = cell * tabIndex + cell / 2f
+                    val half = 16.dp.toPx()
+                    drawLine(gold.copy(alpha = 0.25f), Offset(cx - half - 4.dp.toPx(), 0f), Offset(cx + half + 4.dp.toPx(), 0f), strokeWidth = 8.dp.toPx(), cap = StrokeCap.Round)
+                    drawLine(gold, Offset(cx - half, 0f), Offset(cx + half, 0f), strokeWidth = 3.dp.toPx(), cap = StrokeCap.Round)
                 },
                 containerColor = scheme.surfaceContainerLowest,
                 contentColor = scheme.onSurface,

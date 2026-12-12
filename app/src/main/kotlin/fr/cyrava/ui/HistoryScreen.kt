@@ -43,6 +43,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
@@ -121,6 +122,19 @@ fun HistoryScreen(padding: PaddingValues) {
                     stringResource(R.string.hist_title),
                     stringResource(R.string.hist_subtitle, ok, entries.size, LogRepository.MAX_ENTRIES),
                 )
+                // Graphique des 7 derniers jours (maquette HUD du 12/12/2026), calculé sur l'historique réel :
+                // fenêtres traitées par jour, observations seules exclues (même règle que l'accueil).
+                val today = rememberToday()
+                val week = remember(entries, today) { Dashboard.from(entries).days }
+                val locale = LocalConfiguration.current.locales.get(0)
+                val perDay = week.map { it.stats.total - it.stats.observed }
+                SectionCard(title = stringResource(R.string.hist_week_t), icon = R.drawable.ic_history) {
+                    WeekBars(
+                        values = perDay,
+                        labels = week.map { it.date.dayOfWeek.getDisplayName(java.time.format.TextStyle.NARROW, locale) },
+                    )
+                    BodyText(stringResource(R.string.hist_week_total, perDay.sum()))
+                }
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
@@ -189,9 +203,9 @@ fun HistoryScreen(padding: PaddingValues) {
             val edge = statusColor(e.status)
             Card(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-                shape = RoundedCornerShape(14.dp),
+                shape = HudShape,
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-                border = BorderStroke(1.dp, edge.copy(alpha = 0.4f)),
+                border = BorderStroke(1.dp, edge.copy(alpha = 0.5f)),
                 elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
             ) {
                 HistoryRow(e, horizontalPadding = 14.dp)
