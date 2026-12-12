@@ -383,9 +383,7 @@
     <string name="set_notif_open">Ouvrir les réglages de notification</string>
     <string name="set_theme">Thème</string>
     <string name="set_intro">Animation de mise à jour</string>
-    <string name="set_intro_video">Vidéo du phénix</string>
-    <string name="set_intro_classic">Classique</string>
-    <string name="set_intro_note">Montrée une fois après chaque mise à jour, dans le Centre de diagnostic. « Classique » remet l\'animation d\'avant.</string>
+    <string name="set_intro_note">Montrée une fois après chaque mise à jour, dans le Centre de diagnostic.</string>
     <string name="set_intro_replay">Revoir l\'animation</string>
     <string name="set_intro_replay_done">Elle passera à la prochaine ouverture du Centre de diagnostic.</string>
     <string name="set_rules">Règles de détection</string>

@@ -377,9 +377,7 @@
     <string name="set_notif_open">Open notification settings</string>
     <string name="set_theme">Theme</string>
     <string name="set_intro">Update animation</string>
-    <string name="set_intro_video">Phoenix video</string>
-    <string name="set_intro_classic">Classic</string>
-    <string name="set_intro_note">Shown once after each update, in the Diagnostic centre. “Classic” brings back the previous animation.</string>
+    <string name="set_intro_note">Shown once after each update, in the Diagnostic centre.</string>
     <string name="set_intro_replay">Watch the animation again</string>
     <string name="set_intro_replay_done">It will play the next time you open the Diagnostic centre.</string>
     <string name="set_rules">Detection rules</string>

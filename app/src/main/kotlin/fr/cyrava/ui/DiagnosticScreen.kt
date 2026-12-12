@@ -274,7 +274,6 @@ private fun DiagnosticIntro(version: String, onFinished: () -> Unit) {
         checks = introChecks,
         onFinished = onFinished,
         modifier = Modifier.fillMaxSize(),
-        useVideo = remember { UpdateIntro.useVideo(context) },
     )
 }
 
