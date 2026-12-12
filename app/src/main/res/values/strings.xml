@@ -107,6 +107,15 @@
     <string name="home_tile_windows">Fenêtres traitées</string>
     <string name="home_tile_verified">Refus vérifiés</string>
     <string name="home_tile_handover">À finir à la main</string>
+    <!-- Viseur autour de l'emblème de l'accueil (maquette HUD du 12/12/2026) -->
+    <string name="hud_service">Service</string>
+    <string name="hud_battery">Batterie</string>
+    <string name="hud_profile">Profil</string>
+    <string name="hud_apps">Applis</string>
+    <string name="hud_on">Actif</string>
+    <string name="hud_off">Arrêté</string>
+    <string name="hud_ok">OK</string>
+    <string name="hud_todo">À régler</string>
     <string name="home_profile_label">Profil</string>
     <string name="home_recent">Dernières actions</string>
     <string name="home_see_all_short">Tout voir</string>

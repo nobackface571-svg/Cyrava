@@ -4,6 +4,11 @@ import android.Manifest
 import android.app.Activity
 import android.os.Build
 import android.widget.Toast
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -226,14 +231,22 @@ fun HomeScreen(
         // --- Emblème de protection, état et bouton principal ------------------------------------
         item(key = "protection") {
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                EmblemOrb(state = state, actionLabel = actionLabel, onClick = primaryAction)
-                Spacer(Modifier.height(12.dp))
+                HudFrame(
+                    running = running,
+                    batteryOk = batteryOk,
+                    profile = s?.policy?.text(),
+                    appCount = if (s != null) count else null,
+                ) {
+                    EmblemOrb(state = state, actionLabel = actionLabel, onClick = primaryAction)
+                }
+                Spacer(Modifier.height(10.dp))
                 BrandTitle(
                     stringResource(state.titleRes),
                     fontSize = 21.sp,
                     letterSpacing = 1.sp,
                     color = if (state == ProtectionState.ACTIVE) scheme.primary else state.accent,
                     textAlign = TextAlign.Center,
+                    glow = state == ProtectionState.ACTIVE,
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Spacer(Modifier.height(4.dp))
@@ -259,30 +272,53 @@ fun HomeScreen(
                 }
                 Spacer(Modifier.height(14.dp))
                 val gold = scheme.tertiary
-                OutlinedButton(
-                    onClick = primaryAction,
-                    enabled = state != ProtectionState.LOADING,
-                    shape = RoundedCornerShape(50),
-                    border = BorderStroke(1.dp, gold),
-                    colors = ButtonDefaults.outlinedButtonColors(containerColor = gold.copy(alpha = 0.1f), contentColor = gold),
-                    contentPadding = PaddingValues(horizontal = 22.dp),
-                    modifier = Modifier.heightIn(min = 44.dp),
+                // Bouton principal et arrêt d'urgence côte à côte, coins « cockpit » (maquette HUD du 12/12/2026).
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
                 ) {
-                    Text(actionLabel, fontWeight = FontWeight.SemiBold)
-                }
-                if (enabled && s != null) {
-                    val emergencyToast = stringResource(R.string.home_emergency_toast)
-                    TextButton(
-                        onClick = {
-                            val service = CyravaAccessibilityService.instance
-                            if (service != null) service.emergencyStop() else scope.launch { app.settings.setEnabled(false) }
-                            Toast.makeText(context, emergencyToast, Toast.LENGTH_LONG).show()
-                        },
-                        colors = ButtonDefaults.textButtonColors(contentColor = CyravaColors.Red),
+                    val showEmergency = enabled && s != null
+                    OutlinedButton(
+                        onClick = primaryAction,
+                        enabled = state != ProtectionState.LOADING,
+                        shape = HudShape,
+                        border = BorderStroke(1.5.dp, gold),
+                        colors = ButtonDefaults.outlinedButtonColors(containerColor = gold.copy(alpha = 0.12f), contentColor = gold),
+                        contentPadding = PaddingValues(horizontal = 12.dp),
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .then(if (showEmergency) Modifier.weight(1f) else Modifier),
                     ) {
-                        Icon(painterResource(R.drawable.ic_stop), contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text(stringResource(R.string.home_emergency), style = MaterialTheme.typography.labelLarge)
+                        Text(actionLabel, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, maxLines = 2)
+                    }
+                    if (showEmergency) {
+                        val emergencyToast = stringResource(R.string.home_emergency_toast)
+                        OutlinedButton(
+                            onClick = {
+                                val service = CyravaAccessibilityService.instance
+                                if (service != null) service.emergencyStop() else scope.launch { app.settings.setEnabled(false) }
+                                Toast.makeText(context, emergencyToast, Toast.LENGTH_LONG).show()
+                            },
+                            shape = HudShapeMirror,
+                            border = BorderStroke(1.5.dp, CyravaColors.Red),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                containerColor = CyravaColors.Red.copy(alpha = 0.10f),
+                                contentColor = CyravaColors.Red,
+                            ),
+                            contentPadding = PaddingValues(horizontal = 12.dp),
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .weight(1f),
+                        ) {
+                            Icon(painterResource(R.drawable.ic_stop), contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                stringResource(R.string.home_emergency),
+                                fontWeight = FontWeight.Bold,
+                                textAlign = TextAlign.Center,
+                                maxLines = 2,
+                            )
+                        }
                     }
                 }
             }
@@ -290,11 +326,16 @@ fun HomeScreen(
 
         // --- Trois chiffres clés (historique réel uniquement) ------------------------------------
         item(key = "chiffres") {
+            // Jauges : part de chaque chiffre dans les fenêtres traitées, toujours calculée sur l'historique réel
+            // (aucune fenêtre traitée : jauges vides).
+            val windows = dashboard.all.total - dashboard.all.observed
+            fun share(n: Int): Float = if (windows > 0) n.toFloat() / windows else 0f
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                 StatTile(
-                    value = "${dashboard.all.total - dashboard.all.observed}",
+                    value = "$windows",
                     label = stringResource(R.string.home_tile_windows),
                     accent = scheme.primary,
+                    progress = if (windows > 0) 1f else 0f,
                     modifier = Modifier.weight(1f),
                 )
                 // Seulement les refus observés (interrupteurs vus désactivés) : jamais les refus non vérifiables.
@@ -302,12 +343,14 @@ fun HomeScreen(
                     value = "${dashboard.all.verified}",
                     label = stringResource(R.string.home_tile_verified),
                     accent = scheme.tertiary,
+                    progress = share(dashboard.all.verified),
                     modifier = Modifier.weight(1f),
                 )
                 StatTile(
                     value = "$handedOver",
                     label = stringResource(R.string.home_tile_handover),
-                    accent = scheme.onSurface,
+                    accent = CyravaColors.Red,
+                    progress = share(handedOver),
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -397,6 +440,97 @@ fun HomeScreen(
 
         // --- Conseils ------------------------------------------------------------------------
         item(key = "conseils") { TipsCard() }
+    }
+}
+
+/**
+ * Cadre « viseur » autour de l'emblème (maquette HUD du 12/12/2026) : quatre coins bleus et quatre
+ * indicateurs tirés de l'état réel du téléphone et des réglages (service, batterie, profil, nombre d'applis).
+ * Rien n'est inventé : tant que les réglages ne sont pas chargés, le profil et les applis affichent « — ».
+ */
+@Composable
+private fun HudFrame(
+    running: Boolean,
+    batteryOk: Boolean,
+    profile: String?,
+    appCount: Int?,
+    content: @Composable () -> Unit,
+) {
+    val corner = MaterialTheme.colorScheme.primary
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.matchParentSize()) {
+            val len = 18.dp.toPx()
+            val w = 2.dp.toPx()
+            val x1 = w / 2f
+            val y1 = w / 2f
+            val x2 = size.width - w / 2f
+            val y2 = size.height - w / 2f
+            listOf(
+                Triple(Offset(x1, y1), Offset(x1 + len, y1), Offset(x1, y1 + len)),
+                Triple(Offset(x2, y1), Offset(x2 - len, y1), Offset(x2, y1 + len)),
+                Triple(Offset(x1, y2), Offset(x1 + len, y2), Offset(x1, y2 - len)),
+                Triple(Offset(x2, y2), Offset(x2 - len, y2), Offset(x2, y2 - len)),
+            ).forEach { (c, h, v) ->
+                drawLine(corner, c, h, strokeWidth = w, cap = StrokeCap.Round)
+                drawLine(corner, c, v, strokeWidth = w, cap = StrokeCap.Round)
+            }
+        }
+        Box(Modifier.padding(vertical = 6.dp)) { content() }
+        HudReadout(
+            stringResource(R.string.hud_service),
+            stringResource(if (running) R.string.hud_on else R.string.hud_off),
+            if (running) CyravaColors.Green else CyravaColors.Red,
+            Modifier.align(Alignment.TopStart).padding(start = 10.dp, top = 24.dp),
+        )
+        HudReadout(
+            stringResource(R.string.hud_battery),
+            stringResource(if (batteryOk) R.string.hud_ok else R.string.hud_todo),
+            if (batteryOk) CyravaColors.Green else CyravaColors.Gold,
+            Modifier.align(Alignment.TopEnd).padding(end = 10.dp, top = 24.dp),
+            end = true,
+        )
+        HudReadout(
+            stringResource(R.string.hud_profile),
+            profile ?: "—",
+            CyravaColors.Gold,
+            Modifier.align(Alignment.BottomStart).padding(start = 10.dp, bottom = 24.dp),
+        )
+        HudReadout(
+            stringResource(R.string.hud_apps),
+            appCount?.toString() ?: "—",
+            MaterialTheme.colorScheme.primary,
+            Modifier.align(Alignment.BottomEnd).padding(end = 10.dp, bottom = 24.dp),
+            end = true,
+        )
+    }
+}
+
+/** Petit indicateur du viseur : intitulé en capitales, valeur colorée dessous. */
+@Composable
+private fun HudReadout(label: String, value: String, color: Color, modifier: Modifier = Modifier, end: Boolean = false) {
+    Column(
+        modifier = modifier.widthIn(max = 84.dp),
+        horizontalAlignment = if (end) Alignment.End else Alignment.Start,
+    ) {
+        Text(
+            label.uppercase(),
+            style = MaterialTheme.typography.labelSmall,
+            fontSize = 9.sp,
+            letterSpacing = 1.5.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            value.uppercase(),
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 1.sp,
+            color = color,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = if (end) TextAlign.End else TextAlign.Start,
+        )
     }
 }
 

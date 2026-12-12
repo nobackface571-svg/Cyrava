@@ -32,6 +32,7 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -44,12 +45,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
@@ -103,30 +108,69 @@ enum class ProtectionState(@StringRes val titleRes: Int, val accent: Color) {
 }
 
 /**
- * Fond de toutes les pages : halo bleu nuit en haut de l'écran (maquette du 09/12/2026).
- * En thème clair, fond uni du thème.
+ * Coins « cockpit » (maquette HUD du 12/12/2026) : deux coins presque droits, deux coins arrondis.
+ * [HudShape] et [HudShapeMirror] alternent pour donner un rythme aux cartes et aux boutons.
+ */
+val HudShape = RoundedCornerShape(topStart = 4.dp, topEnd = 18.dp, bottomEnd = 4.dp, bottomStart = 18.dp)
+val HudShapeMirror = RoundedCornerShape(topStart = 18.dp, topEnd = 4.dp, bottomEnd = 18.dp, bottomStart = 4.dp)
+private val HudShapeSmall = RoundedCornerShape(topStart = 3.dp, topEnd = 14.dp, bottomEnd = 3.dp, bottomStart = 14.dp)
+
+/**
+ * Fond de toutes les pages : halo bleu nuit en haut de l'écran (maquette du 09/12/2026) et, depuis la
+ * maquette HUD du 12/12/2026, une fine grille en nid d'abeilles. En thème clair, fond uni du thème.
+ * Le tracé de la grille est préparé une seule fois par taille d'écran (drawWithCache), pas à chaque image.
  */
 @Composable
 fun CyravaBackdrop(modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
     val dark = isCyravaDark()
     val base = MaterialTheme.colorScheme.background
     Box(
-        modifier = modifier.drawBehind {
-            drawRect(base)
-            if (dark) {
-                drawRect(
-                    Brush.radialGradient(
-                        0f to CyravaColors.Deep,
-                        0.45f to CyravaColors.Navy,
-                        1f to CyravaColors.Night.copy(alpha = 0f),
-                        center = Offset(size.width / 2f, 0f),
-                        radius = size.maxDimension * 0.8f,
-                    ),
-                )
+        modifier = modifier.drawWithCache {
+            val halo = Brush.radialGradient(
+                0f to CyravaColors.Deep,
+                0.45f to CyravaColors.Navy,
+                1f to CyravaColors.Night.copy(alpha = 0f),
+                center = Offset(size.width / 2f, 0f),
+                radius = size.maxDimension * 0.8f,
+            )
+            val grid = if (dark) hexGrid(size, 28.dp.toPx(), 48.dp.toPx()) else null
+            val gridStroke = Stroke(width = 0.6.dp.toPx())
+            onDrawBehind {
+                drawRect(base)
+                if (dark) {
+                    drawRect(halo)
+                    if (grid != null) drawPath(grid, color = Color(0xFF1E6BFF).copy(alpha = 0.16f), style = gridStroke)
+                }
             }
         },
         content = content,
     )
+}
+
+/** Grille en nid d'abeilles : un motif de [w]×[h] répété sur toute la surface. */
+private fun hexGrid(area: Size, w: Float, h: Float): Path {
+    val path = Path()
+    if (w <= 0f || h <= 0f) return path
+    var y = 0f
+    while (y < area.height) {
+        var x = 0f
+        while (x < area.width) {
+            val hw = w / 2f
+            val q = h / 6f
+            path.moveTo(x + hw, y)
+            path.lineTo(x + w, y + q)
+            path.lineTo(x + w, y + 3 * q)
+            path.lineTo(x + hw, y + 4 * q)
+            path.lineTo(x, y + 3 * q)
+            path.lineTo(x, y + q)
+            path.close()
+            path.moveTo(x + hw, y + 4 * q)
+            path.lineTo(x + hw, y + h)
+            x += w
+        }
+        y += h
+    }
+    return path
 }
 
 /** Titre de marque : capitales très grasses et espacées, en or (police du téléphone). */
@@ -138,10 +182,17 @@ fun BrandTitle(
     letterSpacing: TextUnit = 2.sp,
     color: Color = MaterialTheme.colorScheme.tertiary,
     textAlign: TextAlign = TextAlign.Start,
+    glow: Boolean = false,
 ) {
     Text(
         text.uppercase(),
         modifier = modifier,
+        // Halo lumineux de la couleur du texte (maquette HUD du 12/12/2026), seulement en thème sombre.
+        style = if (glow && isCyravaDark()) {
+            LocalTextStyle.current.copy(shadow = Shadow(color = color.copy(alpha = 0.75f), blurRadius = 22f))
+        } else {
+            LocalTextStyle.current
+        },
         fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.Black,
         fontSize = fontSize,
@@ -185,7 +236,7 @@ fun EmblemOrb(
     actionLabel: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    size: Dp = 196.dp,
+    size: Dp = 210.dp,
 ) {
     val active = state == ProtectionState.ACTIVE
     val ring = if (state == ProtectionState.PAUSED) Color(0xFF33415C) else state.accent
@@ -210,6 +261,19 @@ fun EmblemOrb(
         targetValue = 360f,
         animationSpec = infiniteRepeatable(tween(durationMillis = 3200, easing = LinearEasing), RepeatMode.Restart),
         label = "radar",
+    )
+    // Maquette HUD du 12/12/2026 : anneau bleu segmenté qui tourne en sens inverse et ligne de scan sur le logo.
+    val spinBack by motion.animateFloat(
+        initialValue = 0f,
+        targetValue = -360f,
+        animationSpec = infiniteRepeatable(tween(durationMillis = 22000, easing = LinearEasing), RepeatMode.Restart),
+        label = "anneau extérieur",
+    )
+    val scan by motion.animateFloat(
+        initialValue = 0.08f,
+        targetValue = 0.92f,
+        animationSpec = infiniteRepeatable(tween(durationMillis = 2600, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "scan",
     )
     val bob by motion.animateFloat(
         initialValue = -1f,
@@ -240,7 +304,19 @@ fun EmblemOrb(
                 ),
                 radius = r,
             )
-            drawCircle(color = ring, radius = r - 12.dp.toPx(), style = Stroke(width = 2.dp.toPx()))
+            // Anneau extérieur segmenté (long, court), qui tourne en sens inverse quand la protection tourne.
+            rotate(if (active) spinBack else 0f) {
+                drawCircle(
+                    color = ring.copy(alpha = 0.9f),
+                    radius = r - 5.dp.toPx(),
+                    style = Stroke(
+                        width = 3.dp.toPx(),
+                        cap = StrokeCap.Round,
+                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(34.dp.toPx(), 10.dp.toPx(), 7.dp.toPx(), 10.dp.toPx())),
+                    ),
+                )
+            }
+            drawCircle(color = ring, radius = r - 13.dp.toPx(), style = Stroke(width = 1.5.dp.toPx()))
             if (active) {
                 // Balayage radar sous l'anneau doré.
                 rotate(sweep) {
@@ -256,13 +332,24 @@ fun EmblemOrb(
                 }
             }
             rotate(if (active) spin else 0f) {
+                // Graduations dorées (comme un cadran), puis un arc doré plus vif qui tourne avec elles.
+                val tickR = r - 23.dp.toPx()
                 drawCircle(
-                    color = gold.copy(alpha = 0.55f),
-                    radius = r - 24.dp.toPx(),
+                    color = gold.copy(alpha = 0.7f),
+                    radius = tickR,
                     style = Stroke(
-                        width = 1.dp.toPx(),
-                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx())),
+                        width = 5.dp.toPx(),
+                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(1.5.dp.toPx(), 5.dp.toPx())),
                     ),
+                )
+                drawArc(
+                    color = gold,
+                    startAngle = -90f,
+                    sweepAngle = 80f,
+                    useCenter = false,
+                    topLeft = Offset(center.x - tickR - 4.dp.toPx(), center.y - tickR - 4.dp.toPx()),
+                    size = Size((tickR + 4.dp.toPx()) * 2, (tickR + 4.dp.toPx()) * 2),
+                    style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round),
                 )
             }
         }
@@ -283,6 +370,34 @@ fun EmblemOrb(
                 }
                 .clip(CircleShape),
         )
+        if (active) {
+            // Ligne de scan qui balaie le logo de haut en bas (seulement quand la protection tourne).
+            Canvas(
+                Modifier
+                    .size(size * 0.66f)
+                    .clip(CircleShape),
+            ) {
+                val y = this.size.height * scan
+                val band = 10.dp.toPx()
+                drawRect(
+                    brush = Brush.verticalGradient(
+                        0f to Color.Transparent,
+                        0.5f to CyravaColors.Cyan.copy(alpha = 0.35f),
+                        1f to Color.Transparent,
+                        startY = y - band,
+                        endY = y + band,
+                    ),
+                    topLeft = Offset(0f, y - band),
+                    size = Size(this.size.width, band * 2),
+                )
+                drawLine(
+                    color = Color(0xFFBFEFFF),
+                    start = Offset(0f, y),
+                    end = Offset(this.size.width, y),
+                    strokeWidth = 1.5.dp.toPx(),
+                )
+            }
+        }
     }
 }
 
@@ -300,22 +415,31 @@ fun <T> SegmentedChoice(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
+            .clip(HudShape)
             .background(scheme.surfaceContainerLowest)
-            .border(1.dp, scheme.primary.copy(alpha = 0.22f), RoundedCornerShape(14.dp))
-            .padding(4.dp)
+            .border(1.dp, scheme.primary.copy(alpha = 0.30f), HudShape)
+            .padding(5.dp)
             .selectableGroup(),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         options.forEach { (value, label) ->
             val on = value == selected
-            val shape = RoundedCornerShape(10.dp)
+            val shape = HudShapeSmall
             Box(
                 modifier = Modifier
                     .weight(1f)
                     .heightIn(min = 44.dp)
                     .clip(shape)
-                    .then(if (on) Modifier.background(gold.copy(alpha = 0.14f)).border(1.dp, gold, shape) else Modifier)
+                    .then(
+                        if (on) {
+                            // Choix actif : dégradé doré du haut vers le bas et bord doré net (maquette HUD).
+                            Modifier
+                                .background(Brush.verticalGradient(listOf(gold.copy(alpha = 0.30f), gold.copy(alpha = 0.06f))))
+                                .border(1.5.dp, gold, shape)
+                        } else {
+                            Modifier
+                        },
+                    )
                     .selectable(selected = on, enabled = enabled, role = Role.RadioButton, onClick = { onSelect(value) })
                     .padding(horizontal = 4.dp, vertical = 6.dp),
                 contentAlignment = Alignment.Center,
@@ -333,20 +457,41 @@ fun <T> SegmentedChoice(
     }
 }
 
-/** Tuile chiffrée : grand nombre, libellé dessous. Les nombres viennent toujours de l'historique réel. */
+/**
+ * Tuile chiffrée : grand nombre, libellé dessous. Les nombres viennent toujours de l'historique réel.
+ * Avec [progress] (entre 0 et 1, calculé lui aussi à partir de l'historique réel), le nombre est posé dans
+ * une jauge circulaire (maquette HUD du 12/12/2026). Sans [progress], tuile simple comme avant.
+ */
 @Composable
-fun StatTile(value: String, label: String, accent: Color, modifier: Modifier = Modifier) {
+fun StatTile(value: String, label: String, accent: Color, modifier: Modifier = Modifier, progress: Float? = null) {
     val scheme = MaterialTheme.colorScheme
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(14.dp))
+            .clip(HudShape)
             .background(scheme.surfaceContainerLow)
-            .border(1.dp, scheme.primary.copy(alpha = 0.28f), RoundedCornerShape(14.dp))
+            .border(1.dp, accent.copy(alpha = 0.40f), HudShape)
             .padding(horizontal = 8.dp, vertical = 10.dp)
             .semantics(mergeDescendants = true) {},
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(value, fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Black, fontSize = 22.sp, color = accent)
+        if (progress != null) {
+            val track = scheme.surfaceContainerHighest
+            val fraction = progress.coerceIn(0f, 1f)
+            Box(Modifier.size(58.dp), contentAlignment = Alignment.Center) {
+                Canvas(Modifier.fillMaxSize()) {
+                    val stroke = 5.dp.toPx()
+                    val inset = stroke / 2f
+                    val arcSize = Size(this.size.width - stroke, this.size.height - stroke)
+                    drawArc(track, -90f, 360f, false, Offset(inset, inset), arcSize, style = Stroke(stroke))
+                    if (fraction > 0f) {
+                        drawArc(accent, -90f, 360f * fraction, false, Offset(inset, inset), arcSize, style = Stroke(stroke, cap = StrokeCap.Round))
+                    }
+                }
+                Text(value, fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Black, fontSize = 18.sp, color = accent, maxLines = 1)
+            }
+        } else {
+            Text(value, fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Black, fontSize = 22.sp, color = accent)
+        }
         Spacer(Modifier.height(2.dp))
         Text(
             label,

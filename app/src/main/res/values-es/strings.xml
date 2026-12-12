@@ -102,6 +102,14 @@
     <string name="home_tile_windows">Ventanas tratadas</string>
     <string name="home_tile_verified">Rechazos verificados</string>
     <string name="home_tile_handover">Por terminar a mano</string>
+    <string name="hud_service">Servicio</string>
+    <string name="hud_battery">Batería</string>
+    <string name="hud_profile">Perfil</string>
+    <string name="hud_apps">Apps</string>
+    <string name="hud_on">Activo</string>
+    <string name="hud_off">Detenido</string>
+    <string name="hud_ok">OK</string>
+    <string name="hud_todo">Por ajustar</string>
     <string name="home_profile_label">Perfil</string>
     <string name="home_recent">Últimas acciones</string>
     <string name="home_see_all_short">Ver todo</string>

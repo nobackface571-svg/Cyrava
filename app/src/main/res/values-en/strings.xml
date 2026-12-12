@@ -102,6 +102,14 @@
     <string name="home_tile_windows">Windows handled</string>
     <string name="home_tile_verified">Verified refusals</string>
     <string name="home_tile_handover">To finish by hand</string>
+    <string name="hud_service">Service</string>
+    <string name="hud_battery">Battery</string>
+    <string name="hud_profile">Profile</string>
+    <string name="hud_apps">Apps</string>
+    <string name="hud_on">On</string>
+    <string name="hud_off">Stopped</string>
+    <string name="hud_ok">OK</string>
+    <string name="hud_todo">To set up</string>
     <string name="home_profile_label">Profile</string>
     <string name="home_recent">Latest actions</string>
     <string name="home_see_all_short">See all</string>
