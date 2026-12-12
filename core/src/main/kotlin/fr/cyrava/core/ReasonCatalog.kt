@@ -75,6 +75,7 @@ object ReasonCatalog {
         Rule("refusal_unusable", "bouton de refus « $Q » reconnu, mais pas utilisable sans risque"),
         Rule("accept_only", "aucune option de refus \\(seulement « $Q »\\)"),
         Rule("no_refuse", "aucun bouton de refus reconnu"),
+        Rule("opt_out_by_hand", Regex.escape(OPT_OUT_BY_HAND)),
         // Garde-fou (SafetyGuard)
         Rule("guard_sensitive", "garde-fou : cible marquée comme sensible bloquée"),
         Rule("guard_protected", "garde-fou : cible située dans un sous-arbre protégé bloquée"),
@@ -91,6 +92,7 @@ object ReasonCatalog {
         Rule("unknown_state", """état de $N interrupteur\(s\) non communiqué par l'appli, non vérifiés"""),
         Rule("too_long_unverified", "fenêtre trop longue pour être relue en entier : refus non vérifié"),
         Rule("unreadable_choices", """$N choix « Refuser » / « Non » cliqué\(s\) dont l'appli ne publie pas l'état"""),
+        Rule("partial_unspecified", Regex.escape(PARTIAL_UNSPECIFIED)),
         Rule("seen_on_untried", """$N interrupteur\(s\) vu\(s\) activé\(s\) sans avoir pu être désactivé\(s\)"""),
         Rule("master_block", "choix global « Bloquer » vu sélectionné ; aucun interrupteur dans la fenêtre"),
         Rule("radios_all_refused", "chaque finalité relue sur « Refuser » ; aucune page des partenaires dans la fenêtre"),

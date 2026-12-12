@@ -568,6 +568,8 @@
     <string name="reason_too_long_unverified">Fenster zu lang, um vollständig erneut gelesen zu werden: Ablehnung nicht überprüft</string>
     <string name="reason_unreadable_choices">%1$s angetippte Auswahl(en) „Ablehnen“ / „Nein“, deren Zustand die App nicht angibt</string>
     <string name="reason_seen_on_untried">%1$s Schalter an gesehen, die nicht ausgeschaltet werden konnten</string>
+    <string name="reason_partial_unspecified">Ablehnung erfolgt, aber das Fenster konnte zur Überprüfung nicht vollständig erneut gelesen werden</string>
+    <string name="reason_opt_out_by_hand">Ablehnung nur von Hand möglich: eine auszuschaltende Option zeigt ihren Zustand nicht an</string>
     <string name="reason_master_block">globale Auswahl „Blockieren“ ausgewählt gesehen; kein Schalter im Fenster</string>
     <string name="reason_unverified_closed">Ablehnen-Schaltfläche angetippt und Fenster geschlossen; die App lässt nicht überprüfen, ob es gespeichert wurde</string>
     <string name="reason_direct_setting_off">direkte Ablehnung: Einstellung „Vollständige Ablehnung“ ausgeschaltet; die App lässt nicht überprüfen, ob es gespeichert wurde</string>

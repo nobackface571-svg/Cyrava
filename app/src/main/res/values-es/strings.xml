@@ -568,6 +568,8 @@
     <string name="reason_too_long_unverified">ventana demasiado larga para releerse entera: rechazo no verificado</string>
     <string name="reason_unreadable_choices">%1$s opción(es) «Rechazar» / «No» pulsada(s) cuyo estado no indica la aplicación</string>
     <string name="reason_seen_on_untried">%1$s interruptor(es) visto(s) activado(s) que no se pudo(pudieron) desactivar</string>
+    <string name="reason_partial_unspecified">rechazo hecho, pero la ventana no se pudo releer entera para verificarlo</string>
+    <string name="reason_opt_out_by_hand">rechazo posible solo a mano: una opción que hay que desactivar no indica su estado</string>
     <string name="reason_master_block">opción global «Bloquear» vista seleccionada; ningún interruptor en la ventana</string>
     <string name="reason_unverified_closed">botón de rechazo pulsado y ventana cerrada; la aplicación no permite comprobar que se haya guardado</string>
     <string name="reason_direct_setting_off">rechazo directo: ajuste «Rechazo completo» desactivado; la aplicación no permite comprobar que se haya guardado</string>
