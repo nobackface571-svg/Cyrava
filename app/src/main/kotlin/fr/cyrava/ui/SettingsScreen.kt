@@ -276,16 +276,10 @@ private fun SettingsMenu(padding: PaddingValues, onNavigate: (SettingsPage) -> U
             }
         }
 
-        // --- Animation de mise à jour (12/12/2026) : vidéo du phénix ou animation classique ----------
+        // --- Animation de mise à jour : seulement « revoir l'animation » (vidéo retirée le 12/12/2026) ---
         item {
-            var useVideo by remember { mutableStateOf(UpdateIntro.useVideo(context)) }
             var replayAsked by remember { mutableStateOf(false) }
             SectionCard(title = stringResource(R.string.set_intro), icon = R.drawable.ic_phone) {
-                SegmentedChoice(
-                    options = listOf(true to stringResource(R.string.set_intro_video), false to stringResource(R.string.set_intro_classic)),
-                    selected = useVideo,
-                    onSelect = { v -> useVideo = v; UpdateIntro.setUseVideo(context, v) },
-                )
                 BodyText(stringResource(R.string.set_intro_note))
                 OutlinedButton(
                     onClick = { UpdateIntro.replayNext(context); replayAsked = true },

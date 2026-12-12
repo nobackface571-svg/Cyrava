@@ -377,9 +377,7 @@
     <string name="set_notif_open">Benachrichtigungseinstellungen öffnen</string>
     <string name="set_theme">Design</string>
     <string name="set_intro">Update-Animation</string>
-    <string name="set_intro_video">Phönix-Video</string>
-    <string name="set_intro_classic">Klassisch</string>
-    <string name="set_intro_note">Wird nach jedem Update einmal im Diagnosezentrum gezeigt. „Klassisch“ stellt die bisherige Animation wieder her.</string>
+    <string name="set_intro_note">Wird nach jedem Update einmal im Diagnosezentrum gezeigt.</string>
     <string name="set_intro_replay">Animation erneut ansehen</string>
     <string name="set_intro_replay_done">Sie wird beim nächsten Öffnen des Diagnosezentrums abgespielt.</string>
     <string name="set_rules">Erkennungsregeln</string>
