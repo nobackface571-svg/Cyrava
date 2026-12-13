@@ -8,7 +8,8 @@ Le projet : **CYRAVA** (identifiant de l'appli et paquets du code Kotlin : `fr.c
 1. **Jamais d'acceptation.** Aucun clic sur une acceptation, un achat, un abonnement. État inconnu,
    cible modifiée ou doute = **aucune action**. Seule exception (propriétaire, 18/11/2026) :
    « Autoriser la sélection », formule exacte fixée dans le code, quand tous les interrupteurs ont
-   été vus et sont refusés (`core/.../SelectionConfirm.kt`).
+   été vus et sont refusés (`core/.../SelectionConfirm.kt`). Étendue le 09/12/2026, aux mêmes
+   conditions, à « Accepter les choix » / « Accepter la sélection ». Jamais « Tout accepter ».
 2. **Jamais de succès sans preuve.** La fermeture d'une fenêtre ne prouve rien (`UNVERIFIED`) ; un
    interrupteur d'état inconnu n'est jamais compté comme désactivé (`PARTIAL` si une partie a été vérifiée, sinon `IMPOSSIBLE` ou `HANDED_OVER`). Seul `OPTIONS_SUCCESS` repose sur une observation.
 3. **Aucun réseau** : pas de permission `INTERNET`, pas de télémétrie, pas de SDK publicitaire.

@@ -27,15 +27,27 @@ This is the project's rule no. 1, and it does not depend on any setting:
 - **An imported rules file cannot bypass the safety guard**: it is rejected if it contains the slightest accept word ([`RulesValidator.kt`](core/src/main/kotlin/fr/cyrava/core/RulesValidator.kt)).
 - **Automated tests check this on every code change** (`SafetyGuardTest`, `SafetyRegressionTest`, `ButtonIdsSafetyTest`…, in [`core/src/test`](core/src/test/kotlin/fr/cyrava/core)).
 
-A single exception, deliberate and fixed in the code: "Allow selection" ("Autoriser la sélection"), only when **every** switch has been seen rejected (the button then saves your rejection).
+A single exception, deliberate and fixed in the code: "Allow selection" ("Autoriser la sélection") and, since 09/12, "Accept choices" / "Accept selection" ("Accepter les choix" / "Accepter la sélection"), only when **every** switch has been seen rejected (the button then saves your rejection). Never "Accept all".
 
 If you ever see CYRAVA tap an accept button, it is a serious bug: please report it in the **Issues** tab with the diagnostic file (section 8).
 
 > **What has been tested, honestly.** On every build started on CodeMagic, the decision-engine tests, code analysis (lint) and the build are run, and the absence of the Internet permission is checked. The full test on a **simulated phone** (Android emulator, `.github/workflows/e2e.yml`) is no longer run: GitHub Actions is no longer used. **CYRAVA is also tried on a real phone** (Samsung Galaxy S23 FE, Android 16): the author installs every new version on his phone, uses it every day, then fixes what he finds. Recorded tries: 22/11/2026 (Chrome, Firefox, Opera and a game: 20 pop-ups around 2 pm, 17 around 3 pm, then 14 around 4:45 pm), then 27 and 28/11/2026 with betas 3 and 4 (Chrome, Brave and a game). Results and durations are copied into [docs/essais-reels.md](docs/essais-reels.md) (in French), successes and failures alike. See the [limitations](#12-precautions-and-known-limitations).
 
-## Latest updates (30/11/2026)
+## Latest updates (13/12/2026)
 
 What changed, and why (details in [CHANGELOG.md](CHANGELOG.md)):
+
+**13/12 — version 1.2** (download it from the [Releases](https://github.com/nobackface571-svg/Cyrava/releases) tab):
+
+> ⚠️ **After installing 1.2, turn the accessibility service back on** (Settings › Accessibility › Installed apps › CYRAVA) **and re-add the quick tiles**: Android identifies them by their technical name, which changed. Settings, history and monitored apps are kept.
+
+- **New "holographic cockpit" interface** on every screen, with a redesigned Home screen and a 7-day chart in the history.
+- **Spanish and German**: the app is now available in 4 languages.
+- **Didomi**: CYRAVA refuses each purpose, blocks the partners and saves, instead of the site's "Reject all", which may keep legitimate interest.
+- **"Inverted" switches** (ON = refused, such as "Do not sell my data") are left on instead of being turned off.
+- **Never outside the cookie window**: no tap or swipe on the page behind it; pages that only talk about cookies are left alone.
+- **Faster and lighter**: faster scrolling through long lists, less battery used in apps and games that keep redrawing their screen.
+- **Short version numbers** from now on (1.2, 1.3…), checked before every signed build.
 
 **30/11 — after the phone tries of 27 and 28/11** — checked by the engine tests:
 
@@ -226,7 +238,7 @@ This path is **the same for every platform** (Didomi, Sourcepoint, Axeptio, OneT
 
 **Never tapped**, on any platform: expandable sections ("+", "-", "›" rows, chevrons, "Data categories", "Device storage", "View user info", "Legitimate interest" heading…), "Learn more" / "See more" / "Details" inside the settings, partner names, links to the privacy policy or an external page, and of course any acceptance.
 
-6. **Safety guard** on every tap (checked at decision time then right before the action): any element whose text contains *accepter, accept, agree, autoriser, allow, consentir, s'abonner, acheter…* is blocked, unless it **exactly** matches a known rejection phrase, or it is a rejection worded with a real negation right before the verb ("I do not accept", "Do not allow", "Continue without accepting"). "pas" ("not" in French) on its own does not count as a negation. Only approved exception: "Allow selection" when every switch has been seen rejected. When in doubt, CYRAVA does nothing.
+6. **Safety guard** on every tap (checked at decision time then right before the action): any element whose text contains *accepter, accept, agree, autoriser, allow, consentir, s'abonner, acheter…* is blocked, unless it **exactly** matches a known rejection phrase, or it is a rejection worded with a real negation right before the verb ("I do not accept", "Do not allow", "Continue without accepting"). "pas" ("not" in French) on its own does not count as a negation. Only approved exceptions: "Allow selection" and, since 09/12, "Accept choices" / "Accept selection", when every switch has been seen rejected. Never "Accept all". When in doubt, CYRAVA does nothing.
 7. **"Accept or pay" walls**: recognised, nothing is tapped ("Rejection impossible").
 8. **Anti-loop**: the same element is **never tapped twice**, with a single exception: a switch turned off while it was still below the screen (Chrome), then re-read **still on** once visible, gets a second and last try, which can only turn it off. Never a third tap. If the screen does not change after a tap, CYRAVA moves on to the next step. Number of actions and duration are limited per pop-up; after a failure, the same pop-up is not retried straight away.
 
@@ -268,7 +280,9 @@ Simulated pop-up scenarios to check the decision engine on the phone, without to
 4. the browser is not Samsung Internet;
 5. otherwise, make a capture in the diagnostic centre: this pop-up's wording is probably unknown.
 
-**When uninstalling, I still see `fr.cyrava`.** That is the old beta 1 (identifier `fr.cyrava`), still installed next to the new one (`fr.cyrava`): for Android, they are two different apps. Uninstall the one showing `fr.cyrava`. The source code folders are still named `fr.cyrava`, but this is not visible anywhere on the phone.
+**When uninstalling, I still see `fr.refusbot`.** That is the old beta 1 (identifier `fr.refusbot`), still installed next to the current one (`fr.cyrava`): for Android, they are two different apps. Uninstall the one showing `fr.refusbot`.
+
+**After updating to 1.2, CYRAVA no longer does anything.** Since 1.2, the accessibility service and the quick tiles have a new technical name, so Android turns them off after the update. Turn the service back on (Settings › Accessibility › Installed apps › CYRAVA) and re-add the quick tiles. Settings, history and monitored apps are kept.
 
 **"Partial rejection": is it serious?** The rejection was saved but not everything could be checked. The reason is in the history. To avoid it, leave "Don't confirm when in doubt" on: you will then finish the rare doubtful pop-ups yourself.
 
