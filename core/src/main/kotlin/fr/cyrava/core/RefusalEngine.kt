@@ -110,6 +110,17 @@ sealed interface Step {
 
 enum class RefusalMethod { DIRECT, OPTIONS }
 
+/** Notes d'une session remises si un clic n'est pas exécuté (voir RefusalEngine.recordExecution). */
+internal data class StepFlags(
+    val method: RefusalMethod?,
+    val refusalControlsActed: Boolean,
+    val confirmClicked: Boolean,
+    val clickedRefusal: String?,
+    val closedByRefusal: Boolean,
+    val unreadableChoices: Int,
+    val clickedKinds: Int,
+)
+
 /** Résultat des opérations remises au service d'accessibilité après une décision du moteur. */
 data class ActionExecutionStats(
     val requested: Int = 0,
@@ -357,6 +368,16 @@ class RefusalEngine(
         s.actionAttempts += stats.requested
         s.actionExecutions += stats.executed
         s.blockedActions += stats.blocked
+        // Relecture CodeRabbit (PR 40) : un clic de bouton qu'Android n'a PAS exécuté (bouton devenu obsolète, garde-fou
+        // de l'exécuteur) ne compte jamais comme fait, même si l'écran change ensuite. Sans cela, une fenêtre qui
+        // disparaît pour une autre raison pouvait finir en « préférences refusées » sans validation faite, et un « Non »
+        // non touché ouvrait la voie à « Enregistrer ». Les notes posées pour ce clic (méthode, refus fait, validation
+        // cliquée, bouton de refus cliqué) sont remises comme avant l'étape.
+        val pending = s.lastOp
+        if (pending is PendingOp.Button && stats.executed == 0) {
+            s.buttonNotExecuted = true
+            s.beforeStep?.let(s::restore)
+        }
         // Défilement continu : l'exécuteur a MESURÉ que la liste ne bouge plus et qu'Android ne propose
         // plus de défiler. Inutile d'attendre trois captures identiques (≈ 1 s) pour le constater.
         if (stats.scrollAtEnd && s.lastOp is PendingOp.Scroll) {
@@ -413,6 +434,9 @@ class RefusalEngine(
      */
     fun next(screen: Screen, policy: (ScreenAnalysis) -> Policy = { Policy.STRICT }): Step {
         val now = clock()
+        // Notes de la session avant toute décision de cette étape : remises telles quelles si le clic décidé
+        // n'est pas exécuté par Android (voir recordExecution).
+        session?.let { it.beforeStep = it.flags() }
         var a = analyzer.analyze(screen.root, webContentOnly = BrowserPolicy.isBrowser(screen.packageName))
         // Suite de session dans un navigateur (Firefox 16 h 44, Opera 16 h 46, 22/11) : après un défilement ou
         // un clic qui ne ferme rien, le titre de la fenêtre a pu sortir de l'écran. Relecture avec l'identifiant
@@ -605,6 +629,7 @@ class RefusalEngine(
             s = Session(screen.packageName, now, windowKey(screen.packageName, a), a.platform, a.confidence, a.structureSignature, a.lightFingerprint)
             s.controlsRecognized = recognizedControlCount(a)
             s.captureTruncated = truncated
+            s.beforeStep = s.flags()
             session = s
         }
         // Audit I4 : une page de choix radio Didomi défilée reste une fenêtre de cookies.
@@ -626,7 +651,7 @@ class RefusalEngine(
         // 2. Sur une plateforme inconnue, des interrupteurs trouvés dans la page entière ne prolongent pas la
         //    session (fil XDA, 17 h 48 : les boutons « gras / souligné » de l'éditeur de réponse, 14 s de
         //    défilements et de clics alors que l'analyse disait « pas une fenêtre de consentement »).
-        val afterClosing = s.closingClicks > 0 || (s.lastOp as? PendingOp.Button)?.closing == true
+        val afterClosing = s.closingClicks > 0 || ((s.lastOp as? PendingOp.Button)?.closing == true && !s.buttonNotExecuted)
         // Marqueur générique exclu (GitHub, 10/12) : le conteneur « wcpCookiePreferenceCtrl » reste dans la page une
         // fois la fenêtre de GitHub fermée ; la page de la pull request passait encore pour la fenêtre.
         val pageNotWindow = BrowserPolicy.isBrowser(screen.packageName) && a.pageWide && !a.pageWideChoice &&
@@ -665,6 +690,9 @@ class RefusalEngine(
                 // Sans effet, l'apparition du bouton ne prouve rien sur la fin de la liste.
                 PendingOp.Toggles, PendingOp.Expand, PendingOp.Reveal -> Unit
             }
+        } else if (last is PendingOp.Button && s.buttonNotExecuted) {
+            // Écran changé, mais le clic n'a pas été exécuté : rien n'est compté (voir recordExecution).
+            s.noEffect.merge(last.key, 1, Int::plus)
         } else if (last is PendingOp.Button) {
             s.doneKeys.add(last.key)
             if (last.closing) {
@@ -678,6 +706,7 @@ class RefusalEngine(
         }
         s.lastOp = null
         s.waits = 0
+        s.buttonNotExecuted = false
         if (s.closingPending && realWindow) s.closingPending = false
 
         // Pied de fenêtre sous l'écran (RTBF dans Firefox, 27/11) : un bouton dont la position n'a pas bougé
@@ -1158,9 +1187,11 @@ class RefusalEngine(
                 // Essais du 12/12 : les préférences Didomi déjà ouvertes au début de la session (premier écran resté
                 // derrière, ignoré), chaque finalité déjà relue sur « Refuser » : ce sont de vrais choix de refus
                 // observés, pas « seulement un bouton de validation ». La suite (partenaires, garde-fous) s'applique.
+                // Relecture CodeRabbit (PR 40) : sans aucune action de CYRAVA, un état lu sur un radio HORS de l'écran
+                // ne suffit pas (contrôle peut-être inactif, d'un autre panneau) : au moins un refus doit être affiché.
                 val radiosRefused = a.buttons(ButtonKind.RADIO_REFUSE).let { rs ->
                     rs.isNotEmpty() && rs.all { it.selected == true }
-                }
+                } && visibleRadioRefusal(a)
                 if (a.toggleStates.isEmpty() && !masterRefused && !radiosRefused) {
                     return fallbackOr("seul un bouton de validation est proposé : rien n'a été refusé, aucun clic")
                 }
@@ -1247,7 +1278,8 @@ class RefusalEngine(
             // seulement s'il n'existe AUCUNE page des partenaires (ni touchée ni à toucher) ; un onglet touché
             // dont la page n'a pas été vue ne prouve rien.
             if (s.method == RefusalMethod.OPTIONS && s.seenToggles.isEmpty() &&
-                a.toggleStates.isEmpty() && !s.refusalControlsActed && !masterRefused && !radiosReadableAndRefused(s, a)
+                a.toggleStates.isEmpty() && !s.refusalControlsActed && !masterRefused &&
+                !(radiosReadableAndRefused(s, a) && visibleRadioRefusal(a))
             ) {
                 // Finalités toutes sur « Refuser », mais choix des partenaires jamais vus réglés (page pas encore
                 // ouverte, touchée sans effet, ou quittée sans « Bloquer » général vu) : motif exact, et ces
@@ -1505,6 +1537,12 @@ class RefusalEngine(
             it.className.contains("RadioButton", ignoreCase = true) && it.isChecked && it.isVisibleToUser && it !in refusalRadios
         }
     }
+
+    /** Au moins un radio de refus sélectionné est réellement affiché (visible, bornes non vides) sur cet écran. */
+    private fun visibleRadioRefusal(a: ScreenAnalysis): Boolean =
+        a.buttons(ButtonKind.RADIO_REFUSE).any {
+            it.selected == true && it.labelNode.isVisibleToUser && !it.labelNode.bounds.isEmpty
+        }
 
     /** Finalités toutes relues sur « Refuser », dans une fenêtre sans page des partenaires (voir la validation). */
     private fun radiosReadableAndRefused(s: Session, a: ScreenAnalysis): Boolean {
@@ -1875,11 +1913,16 @@ class RefusalEngine(
         }
     }
 
-    /** La fenêtre explique qu'il faut désactiver une option pour refuser (voir [OPT_OUT_BY_HAND]). Texte lu seulement. */
+    /**
+     * La fenêtre explique qu'il faut désactiver une option pour refuser (voir [OPT_OUT_BY_HAND]). Texte lu seulement :
+     * ne sert qu'au motif affiché, jamais à un clic. Relecture CodeRabbit (PR 40) : la consigne peut être coupée en deux
+     * textes (« Désactivez cette option » puis « pour refuser ») ; les textes sont donc réunis par UN espace.
+     */
     private fun asksToDisableOption(a: ScreenAnalysis): Boolean {
         val text = a.root.walk().filter { it.isVisibleToUser }
             .flatMap { n -> n.ownTexts().asSequence().map(TextNormalizer::canonical) }
-            .joinToString("  ")
+            .filter { it.isNotEmpty() }
+            .joinToString(" ")
         return OPT_OUT_INSTRUCTIONS.any { TextNormalizer.containsPhrase(text, it) }
     }
 
@@ -2107,6 +2150,22 @@ class RefusalEngine(
         var waits = 0
         var goneChecks = 0
         var closingPending = false
+        /** Le dernier clic de bouton n'a pas été exécuté par Android (voir recordExecution). */
+        var buttonNotExecuted = false
+        /** Notes de la session au début de l'étape en cours (voir [next] et recordExecution). */
+        var beforeStep: StepFlags? = null
+
+        fun flags() = StepFlags(method, refusalControlsActed, confirmClicked, clickedRefusal, closedByRefusal, unreadableChoices, clickedKinds.size)
+
+        fun restore(f: StepFlags) {
+            method = f.method
+            refusalControlsActed = f.refusalControlsActed
+            confirmClicked = f.confirmClicked
+            clickedRefusal = f.clickedRefusal
+            closedByRefusal = f.closedByRefusal
+            unreadableChoices = f.unreadableChoices
+            while (clickedKinds.size > f.clickedKinds) clickedKinds.removeAt(clickedKinds.size - 1)
+        }
         var budgetNote: String? = null
 
         /** Libellé du dernier bouton de refus du site réellement cliqué (pour un motif d'échec exact). */
