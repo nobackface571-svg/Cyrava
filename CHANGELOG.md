@@ -2,6 +2,10 @@
 
 # Changelog (English)
 
+## Next version (in progress)
+
+- **Documentation brought up to date after 1.2 (13/12)**: README "Latest updates" section for 1.2, with the warning to turn the accessibility service back on after the update (also in the testers' guide, which said the service always stays on after an update); FAQ on the old `fr.refusbot` beta fixed (its settings and history are lost when it is uninstalled); settings and history are kept only for an update with the same signing key (CodeRabbit review); "Accept choices" / "Accept selection" listed next to "Allow selection" in the README and SECURITY.
+
 ## 1.2 (13/12/2026)
 
 *Tag `v1.2`, 13/12/2026. From this version on, version numbers are short (1.2, 1.3…).*
@@ -99,6 +103,10 @@ All releases are published in the repository's **Releases** tab, with the APK.
 # Journal des versions
 
 Toutes les versions sont publiées dans l'onglet **Releases** du dépôt, avec l'APK.
+
+## Prochaine version (en cours)
+
+- **Documentation mise à jour après la 1.2 (13/12)** : section « Dernières mises à jour » du README pour la 1.2, avec l'avertissement de réactiver le service d'accessibilité après la mise à jour (aussi dans la fiche testeurs, qui disait que le service reste toujours activé après une mise à jour) ; question sur l'ancienne bêta `fr.refusbot` corrigée (ses réglages et son historique sont perdus en la désinstallant) ; réglages et historique conservés seulement pour une mise à jour avec la même clé de signature (relecture CodeRabbit) ; « Accepter les choix » / « Accepter la sélection » cités à côté d'« Autoriser la sélection » dans le README et SECURITY.
 
 ## 1.2 (13/12/2026)
 

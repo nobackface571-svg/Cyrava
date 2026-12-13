@@ -27,15 +27,27 @@ C'est la règle n° 1 du projet, et elle ne dépend d'aucun réglage :
 - **Un fichier de règles importé ne peut pas contourner le garde-fou** : il est refusé s'il contient le moindre mot d'acceptation ([`RulesValidator.kt`](core/src/main/kotlin/fr/cyrava/core/RulesValidator.kt)).
 - **Des tests automatiques le vérifient à chaque modification du code** (`SafetyGuardTest`, `SafetyRegressionTest`, `ButtonIdsSafetyTest`…, dans [`core/src/test`](core/src/test/kotlin/fr/cyrava/core)).
 
-Une seule exception, volontaire et fixée dans le code : « Autoriser la sélection », uniquement quand **tous** les interrupteurs ont été vus refusés (le bouton enregistre alors votre refus).
+Une seule exception, volontaire et fixée dans le code : « Autoriser la sélection » et, depuis le 09/12, « Accepter les choix » / « Accepter la sélection », uniquement quand **tous** les interrupteurs ont été vus refusés (le bouton enregistre alors votre refus). Jamais « Tout accepter ».
 
 Si vous voyez CYRAVA cliquer sur une acceptation, c'est un bug grave : signalez-le dans l'onglet **Issues** avec le fichier de diagnostic (section 8).
 
 > **Ce qui a été testé, honnêtement.** À chaque compilation lancée sur CodeMagic, il lance les tests du moteur de décision, l'analyse de code (lint) et la compilation, et vérifie l'absence de permission Internet. Le test complet sur un **téléphone simulé** (émulateur Android, `.github/workflows/e2e.yml`) n'est plus lancé : GitHub Actions n'est plus utilisé. **CYRAVA est aussi essayé sur un vrai téléphone** (Samsung Galaxy S23 FE, Android 16) : l'auteur installe chaque nouvelle version sur son téléphone et l'utilise au quotidien, puis corrige ce qu'il constate. Essais consignés : le 22/11/2026 (Chrome, Firefox, Opera et un jeu : 20 fenêtres vers 14 h, 17 vers 15 h, puis 14 vers 16 h 45), puis les 27 et 28/11/2026 avec les bêtas 3 et 4 (Chrome, Brave et un jeu). Résultats et durées recopiés dans [docs/essais-reels.md](docs/essais-reels.md), réussites comme échecs. Voir les [limites](#12-précautions-et-limites-connues).
 
-## Dernières mises à jour (30/11/2026)
+## Dernières mises à jour (13/12/2026)
 
 Ce qui a changé, et pourquoi (détail dans [CHANGELOG.md](CHANGELOG.md)) :
+
+**13/12 — version 1.2** (à télécharger dans l'onglet [Releases](https://github.com/nobackface571-svg/Cyrava/releases)) :
+
+> ⚠️ **Après l'installation de la 1.2, réactivez le service d'accessibilité** (Paramètres › Accessibilité › Applis installées › CYRAVA) **et remettez les tuiles rapides** : Android les reconnaît à leur nom technique, qui a changé. Réglages, historique et applis surveillées sont conservés si vous installez la Release officielle par-dessus une Release officielle (même clé de signature). Un APK signé avec une autre clé ne s'installe pas par-dessus : avant toute désinstallation, sauvegardez réglages et historique (section [9](#9-sauvegarde-export-et-fichiers-de-règles)).
+
+- **Nouvelle interface « cockpit holographique »** sur tous les écrans, avec un Accueil repensé et un graphique des 7 derniers jours dans l'historique.
+- **Espagnol et allemand** : l'appli existe maintenant en 4 langues.
+- **Didomi** : CYRAVA refuse chaque finalité, bloque les partenaires et enregistre, au lieu du « Tout refuser » du site, qui peut garder l'intérêt légitime.
+- **Interrupteurs « inversés »** (ACTIVÉ = refusé, comme « Ne pas vendre mes données ») : laissés activés au lieu d'être désactivés.
+- **Jamais hors de la fenêtre de cookies** : aucun appui ni glissement sur la page derrière ; les pages qui parlent seulement de cookies sont laissées tranquilles.
+- **Plus rapide et plus léger** : défilement plus rapide des longues listes, moins de batterie consommée dans les applis et jeux qui redessinent sans cesse leur écran.
+- **Numéros de version courts** désormais (1.2, 1.3…), contrôlés avant chaque compilation signée.
 
 **30/11 — après les essais sur téléphone des 27 et 28/11** — vérifié par les tests du moteur :
 
@@ -226,7 +238,7 @@ Ce parcours est **le même pour toutes les plateformes** (Didomi, Sourcepoint, A
 
 **Jamais cliqués**, sur aucune plateforme : les sections dépliables (lignes « + », « - », « › », chevrons, « Catégories de données », « Stockage de l'appareil », « Voir les infos de l'utilisateur », titre « Intérêt légitime »…), « En savoir plus » / « Voir plus » / « Détails » à l'intérieur des réglages, les noms de partenaires, les liens vers la politique de confidentialité ou une page externe, et bien sûr toute acceptation.
 
-6. **Garde-fou** sur chaque clic (vérifié à la décision puis juste avant l'action) : tout élément dont le texte contient *accepter, accept, agree, autoriser, allow, consentir, s'abonner, acheter…* est bloqué, sauf s'il correspond **exactement** à une formule de refus connue, ou s'il s'agit d'un refus formulé avec une vraie négation juste avant le verbe (« Je n'accepte pas », « Ne pas autoriser », « Continuer sans accepter »). « pas » seul ne compte pas comme négation. Seule exception validée : « Autoriser la sélection » quand tous les interrupteurs ont été vus refusés. En cas de doute, CYRAVA ne fait rien.
+6. **Garde-fou** sur chaque clic (vérifié à la décision puis juste avant l'action) : tout élément dont le texte contient *accepter, accept, agree, autoriser, allow, consentir, s'abonner, acheter…* est bloqué, sauf s'il correspond **exactement** à une formule de refus connue, ou s'il s'agit d'un refus formulé avec une vraie négation juste avant le verbe (« Je n'accepte pas », « Ne pas autoriser », « Continuer sans accepter »). « pas » seul ne compte pas comme négation. Seules exceptions validées : « Autoriser la sélection » et, depuis le 09/12, « Accepter les choix » / « Accepter la sélection », quand tous les interrupteurs ont été vus refusés. Jamais « Tout accepter ». En cas de doute, CYRAVA ne fait rien.
 7. **Murs « accepter ou payer »** : reconnus, rien n'est cliqué (« Refus impossible »).
 8. **Anti-boucle** : un même élément n'est **jamais cliqué deux fois**, avec une seule exception : un interrupteur décoché pendant qu'il était encore sous l'écran (Chrome), puis relu **toujours activé** une fois visible, a droit à un second et dernier essai, qui ne peut que le désactiver. Jamais de troisième clic. Si l'écran ne change pas après un clic, CYRAVA passe à l'étape suivante. Nombre d'actions et durée limités par fenêtre ; après un échec, la même fenêtre n'est pas réessayée tout de suite.
 
@@ -268,7 +280,9 @@ Scénarios de fenêtres simulées pour vérifier le moteur de décision sur le t
 4. le navigateur n'est pas Samsung Internet ;
 5. sinon, faites une capture dans le centre de diagnostic : la formulation de cette fenêtre est sans doute inconnue.
 
-**En désinstallant, je vois encore `fr.cyrava`.** C'est l'ancienne bêta 1 (identifiant `fr.cyrava`), restée installée à côté de la nouvelle (`fr.cyrava`) : pour Android, ce sont deux applis différentes. Désinstallez celle qui affiche `fr.cyrava`. Les dossiers du code source s'appellent encore `fr.cyrava`, mais cela ne se voit nulle part sur le téléphone.
+**En désinstallant, je vois encore `fr.refusbot`.** C'est l'ancienne bêta 1 (identifiant `fr.refusbot`), restée installée à côté de la version actuelle (`fr.cyrava`) : pour Android, ce sont deux applis différentes. Ses réglages et son historique ne sont pas repris par la version actuelle : ils seront perdus en la désinstallant. Désinstallez ensuite celle qui affiche `fr.refusbot`.
+
+**Après la mise à jour vers la 1.2, CYRAVA ne fait plus rien.** Depuis la 1.2, le service d'accessibilité et les tuiles rapides ont un nouveau nom technique : Android les désactive après la mise à jour. Réactivez le service (Paramètres › Accessibilité › Applis installées › CYRAVA) et remettez les tuiles rapides. Réglages, historique et applis surveillées sont conservés, tant que la mise à jour a la même clé de signature (Release officielle par-dessus Release officielle).
 
 **« Refus partiel », est-ce grave ?** Le refus a été enregistré mais tout n'a pas pu être vérifié. Le motif est dans l'historique. Pour l'éviter, laissez « Ne pas valider dans le doute » activé : vous finirez alors vous-même les rares fenêtres douteuses.
 

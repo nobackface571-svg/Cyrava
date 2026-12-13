@@ -74,7 +74,7 @@ For an app installed outside the Play Store, Android **greys out** the accessibi
 
 ✅ **Check**: Home no longer shows **"Protection off"**.
 
-From then on, **you no longer need to open CYRAVA**: it works in the background. After a restart or an update, the service stays on.
+From then on, **you no longer need to open CYRAVA**: it works in the background. After a restart or an update, the service stays on. Only exception: updating to **1.2** (from a 1.1.0 beta), which changes the service's technical name; turn it back on once (see below).
 
 ---
 
@@ -142,7 +142,7 @@ The forms are in English and French; you can write in either language.
 ## Uninstall or pause
 
 - **Pause**: **Settings › Accessibility › CYRAVA** › turn off the switch. CYRAVA stops immediately and never turns itself back on.
-- **Update**: install the new APK **over** the old one; settings and history are kept.
+- **Update**: install the new APK **over** the old one; settings and history are kept. ⚠️ When going from a 1.1.0 beta to **1.2**, turn the accessibility service back on once (**Settings › Accessibility › Installed apps › CYRAVA**) and re-add the quick tiles: their technical name changed.
 - **Uninstall**: long-press the icon › **Uninstall**.
 
 Thank you for testing CYRAVA!
