@@ -1556,13 +1556,16 @@ class RefusalEngine(
     private fun shownOnScreen(b: ButtonCandidate): Boolean = b.labelNode.isVisibleToUser && !b.labelNode.bounds.isEmpty
 
     /**
-     * Chaque radio de refus de cet écran a été vu AFFICHÉ et sélectionné, maintenant ou plus tôt dans la session
-     * (relecture CodeRabbit, PR 41 : un radio sorti de l'écran pendant le défilement vers « Enregistrer » garde la
-     * preuve de son affichage). Un radio jamais affiché ne compte jamais.
+     * Tous les radios de refus de cet écran sont sélectionnés, et au moins un a été vu AFFICHÉ et sélectionné,
+     * maintenant ou plus tôt dans la session : des radios jamais affichés ne suffisent jamais à eux seuls (relecture
+     * CodeRabbit, PR 40). Un radio sorti de l'écran pendant le défilement vers « Enregistrer » garde la preuve de son
+     * affichage (PR 41). Exiger que CHACUN ait été affiché bloquait un vrai cas : Firefox (Didomi, 10/12, captures
+     * 184101 et 184116) annonce invisible la première finalité, à moitié sous le haut de l'écran.
      */
     private fun radioRefusalsShown(s: Session, a: ScreenAnalysis): Boolean {
         val refusals = a.buttons(ButtonKind.RADIO_REFUSE)
-        return refusals.isNotEmpty() && refusals.all { it.selected == true && (shownOnScreen(it) || it.key in s.radioRefusalsShown) }
+        return refusals.isNotEmpty() && refusals.all { it.selected == true } &&
+            refusals.any { shownOnScreen(it) || it.key in s.radioRefusalsShown }
     }
 
     /** Finalités toutes relues sur « Refuser », dans une fenêtre sans page des partenaires (voir la validation). */
