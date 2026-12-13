@@ -283,11 +283,11 @@ Scénarios de fenêtres simulées pour vérifier le moteur de décision sur le t
 
 ### Publier une nouvelle version pour les testeurs (mainteneur, depuis le téléphone)
 
-1. Vérifier le numéro de version dans [`gradle.properties`](gradle.properties) (`cyrava.version`, par exemple `1.1.0-beta.3`) : c'est le seul endroit à changer, et il doit être nouveau.
+1. Mettre le nouveau numéro de version dans [`gradle.properties`](gradle.properties) (`cyrava.version`, un numéro court comme `1.2`, `1.3`) : c'est le seul endroit à changer, et il doit être nouveau. Dans le [journal des versions](CHANGELOG.md), renommer les titres « Next version (in progress) » et « Prochaine version (en cours) » avec ce numéro et la date (par exemple `## 1.2 (13/12/2026)`). Le workflow signé vérifie les deux et refuse de signer s'ils ne correspondent pas.
 2. Sur CodeMagic, lancer **« CYRAVA - tests et APK de vérification »** sur `main` : tout doit être vert.
 3. Lancer ensuite **« CYRAVA - APK signé avec ma clé (manuel) »** sur `main`, puis télécharger l'APK dans **Artifacts**.
-4. Sur GitHub, créer la Release : <https://github.com/nobackface571-svg/Cyrava/releases/new>. Étiquette (tag) `v` + le numéro (par exemple `v1.1.0-beta.3`), cible `main`, titre « CYRAVA 1.1.0 bêta 3 », notes reprises du [journal des versions](CHANGELOG.md), APK ajouté en pièce jointe, case **« Set as a pre-release »** cochée pour une bêta, puis **Publish release**.
-5. Déplacer, dans le journal des versions, la partie « À venir (non publié) » sous le titre de la nouvelle version.
+4. Sur GitHub, créer la Release : <https://github.com/nobackface571-svg/Cyrava/releases/new>. Étiquette (tag) `v` + le numéro (par exemple `v1.2`), cible `main`, titre « CYRAVA 1.2 », notes reprises du [journal des versions](CHANGELOG.md), APK ajouté en pièce jointe, puis **Publish release**.
+5. Pour les changements suivants, recommencer une section « Next version (in progress) » / « Prochaine version (en cours) » en haut du journal des versions.
 
 > ⚠️ Changer de clé impose de **désinstaller une fois** CYRAVA (Android refuse une mise à jour signée par une autre clé). Conservez le keystore original et une sauvegarde hors du téléphone.
 
