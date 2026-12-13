@@ -73,7 +73,7 @@ Pour une appli installée hors Play Store, Android **grise** le service d'access
 
 ✅ **Contrôle** : l'accueil n'affiche plus **« Protection inactive »**.
 
-À partir de là, **plus besoin d'ouvrir CYRAVA** : il travaille en arrière-plan. Après un redémarrage ou une mise à jour, le service reste activé.
+À partir de là, **plus besoin d'ouvrir CYRAVA** : il travaille en arrière-plan. Après un redémarrage ou une mise à jour, le service reste activé. Seule exception : la mise à jour vers la **1.2** (depuis une bêta 1.1.0), qui change le nom technique du service ; il faut le réactiver une fois (voir plus bas).
 
 ---
 
@@ -139,7 +139,7 @@ Ouvrez l'onglet **Issues** de ce dépôt GitHub, puis **New issue**, et choisiss
 ## Désinstaller ou mettre en pause
 
 - **Pause** : **Paramètres › Accessibilité › CYRAVA** › désactivez l'interrupteur. CYRAVA s'arrête immédiatement et ne se réactive jamais tout seul.
-- **Mise à jour** : installez le nouvel APK **par-dessus** l'ancien ; réglages et historique sont conservés.
+- **Mise à jour** : installez le nouvel APK **par-dessus** l'ancien ; réglages et historique sont conservés. ⚠️ En passant d'une bêta 1.1.0 à la **1.2**, réactivez une fois le service d'accessibilité (**Paramètres › Accessibilité › Applis installées › CYRAVA**) et remettez les tuiles rapides : leur nom technique a changé.
 - **Désinstaller** : appui long sur l'icône › **Désinstaller**.
 
 Merci de tester CYRAVA !

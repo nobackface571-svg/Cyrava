@@ -4,7 +4,7 @@
 
 ## Next version (in progress)
 
-- **Documentation brought up to date after 1.2 (13/12)**: README "Latest updates" section for 1.2, with the warning to turn the accessibility service back on after the update; FAQ on the old `fr.refusbot` beta fixed; "Accept choices" / "Accept selection" listed next to "Allow selection" in the README and SECURITY.
+- **Documentation brought up to date after 1.2 (13/12)**: README "Latest updates" section for 1.2, with the warning to turn the accessibility service back on after the update (also in the testers' guide, which said the service always stays on after an update); FAQ on the old `fr.refusbot` beta fixed; "Accept choices" / "Accept selection" listed next to "Allow selection" in the README and SECURITY.
 
 ## 1.2 (13/12/2026)
 
@@ -106,7 +106,7 @@ Toutes les versions sont publiées dans l'onglet **Releases** du dépôt, avec l
 
 ## Prochaine version (en cours)
 
-- **Documentation mise à jour après la 1.2 (13/12)** : section « Dernières mises à jour » du README pour la 1.2, avec l'avertissement de réactiver le service d'accessibilité après la mise à jour ; question sur l'ancienne bêta `fr.refusbot` corrigée ; « Accepter les choix » / « Accepter la sélection » cités à côté d'« Autoriser la sélection » dans le README et SECURITY.
+- **Documentation mise à jour après la 1.2 (13/12)** : section « Dernières mises à jour » du README pour la 1.2, avec l'avertissement de réactiver le service d'accessibilité après la mise à jour (aussi dans la fiche testeurs, qui disait que le service reste toujours activé après une mise à jour) ; question sur l'ancienne bêta `fr.refusbot` corrigée ; « Accepter les choix » / « Accepter la sélection » cités à côté d'« Autoriser la sélection » dans le README et SECURITY.
 
 ## 1.2 (13/12/2026)
 
