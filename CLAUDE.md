@@ -29,6 +29,32 @@ En cas de doute, le dire clairement. Ces points restent courts et en mots simple
 Exception pour le point 5 : ne jamais écrire qu'une modification n'a « pas été essayée sur le
 téléphone » (règle de sécurité ci-dessous) ; le propriétaire fait lui-même ces essais.
 
+## Méthode contre les erreurs et les raccourcis (demande du 13/12/2026)
+
+- **Vérifié ou supposé : toujours le dire.** Une chose est « vérifiée » seulement si une commande,
+  un test, un fichier ou une documentation l'a montrée. Sinon, elle est « supposée ».
+- **La preuve finale, c'est CodeMagic.** Ne jamais annoncer « corrigé » avant que le propriétaire ait
+  lancé le workflow CodeMagic « CYRAVA - tests et APK de verification » (tests + lint + APK) et qu'il
+  soit vert sur le bon commit. Toujours donner le numéro court du dernier commit.
+- **Si Gradle ne peut pas tourner** dans la session (pas de SDK Android, réseau bloqué) : le dire et
+  écrire « non compilé, vérifié seulement à la lecture ». Dans ce cas, relire en entier chaque fichier
+  modifié et vérifier les imports, les noms et paramètres des fonctions, et les 4 fichiers `strings.xml`.
+- **Ne jamais inventer une fonction ou une option.** Avant d'utiliser une API Android ou d'une
+  bibliothèque, vérifier qu'elle existe dans la version utilisée (`gradle/libs.versions.toml`), avec la
+  documentation officielle ou le code existant. Au moindre doute, chercher sur le web.
+- **Un bug se corrige à partir d'une preuve**, pas d'une impression : log CodeMagic (demander au
+  propriétaire les 30 à 50 dernières lignes), diagnostic ou historique de l'appli. Quand c'est possible
+  (surtout dans `core/`), écrire d'abord un test JUnit qui échoue, puis corriger jusqu'à ce qu'il passe.
+- **Chercher la vraie cause.** Ne pas s'arrêter à la première explication plausible : vérifier qu'elle
+  explique tous les symptômes, et chercher (`grep`) les autres endroits du code touchés par le même problème.
+- **Relire tout le diff avant de rendre** (`git diff`), en cherchant activement au moins 3 bugs,
+  comme si c'était le code de quelqu'un d'autre.
+- **Relecture indépendante** pour les changements importants : agents `verificateur` et
+  `relecteur-securite`, CodeRabbit sur la pull request, ou une nouvelle conversation qui ne voit que le diff.
+- **Un sujet par session.** Si la conversation devient longue, conseiller d'en ouvrir une nouvelle.
+- **Une erreur découverte se signale tout de suite**, même si elle vient d'une réponse précédente :
+  dire ce qui était faux et ce que ça change.
+
 ## Règles de sécurité non négociables
 
 - Aucune permission `INTERNET`, aucune télémétrie, aucun SDK publicitaire : rien ne sort du
