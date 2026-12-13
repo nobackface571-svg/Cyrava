@@ -288,6 +288,9 @@ private val HEADING_ID_WORDS = listOf("headline", "heading", "title")
 /** Préfixe des boutons du premier écran Didomi (« didomi-notice-learn-more-button »…). */
 private const val DIDOMI_NOTICE_ID_PREFIX = "didomi-notice-"
 
+/** Conteneur des préférences Didomi (fenêtre ouverte après « Paramétrer »). */
+private const val DIDOMI_PREFERENCES_CONTAINER_ID = "didomi-consent-popup"
+
 /** Boutons qui prouvent un vrai choix de consentement (pas une simple navigation). */
 private val SESSION_START_KINDS = setOf(
     ButtonKind.REFUSE, ButtonKind.GLOBAL_REJECT, ButtonKind.ACCEPT, ButtonKind.CONFIRM, ButtonKind.RADIO_REFUSE,
@@ -516,17 +519,76 @@ class ScreenAnalyzer(private val rules: Rules, private val guard: SafetyGuard = 
      * porte pas sur un refus (« Refuser la mesure ? » : « Non » y garderait les cookies). Sinon : rien.
      */
     private fun yesNoRadioPhrase(group: UiNode, refuse: UiNode, other: UiNode, texts: Map<UiNode, List<String>>): Pair<String, String>? {
-        val no = texts[refuse].orEmpty().firstOrNull { it in YES_NO_REFUSALS } ?: return null
-        if (texts[refuse].orEmpty().any { it !in YES_NO_REFUSALS }) return null
-        if (texts[other].orEmpty().none { it in YES_NO_ACCEPTS } || texts[other].orEmpty().any { it !in YES_NO_ACCEPTS }) return null
-        val question = group.walk()
-            .filter { n -> n !== refuse && n !== other && !n.isDescendantOf(refuse) && !n.isDescendantOf(other) }
+        // Relecture CodeRabbit (PR 40) : un radio sans texte propre peut porter son « Non » / « Oui » dans un enfant.
+        val refuseLabels = radioLabels(refuse, texts)
+        val otherLabels = radioLabels(other, texts)
+        val no = refuseLabels.firstOrNull { it in YES_NO_REFUSALS } ?: return null
+        if (refuseLabels.any { it !in YES_NO_REFUSALS }) return null
+        if (otherLabels.none { it in YES_NO_ACCEPTS } || otherLabels.any { it !in YES_NO_ACCEPTS }) return null
+        val question = questionTexts(
+            group.walk().filter { n -> n !== refuse && n !== other && !n.isDescendantOf(refuse) && !n.isDescendantOf(other) },
+            texts,
+        )
+        // Relecture CodeRabbit (PR 40) : « Decline cookies? — No / Yes » : « No » garderait les cookies. Pour un choix
+        // radio, la question doit DEMANDER une autorisation (« Vous autorisez », « Acceptez-vous »…), pas seulement
+        // éviter les mots interdits.
+        return if (yesNoQuestionAllowsNo(question, requireAuthorization = true)) no to no else null
+    }
+
+    /** Libellés d'un radio : ses propres textes ; sinon ceux de ses enfants (3 niveaux au plus). */
+    private fun radioLabels(radio: UiNode, texts: Map<UiNode, List<String>>): List<String> {
+        val own = texts[radio].orEmpty()
+        if (own.isNotEmpty()) return own
+        return radio.walk().filter { it !== radio && it.depthBelow(radio) <= RADIO_GROUP_MAX_CLIMB }
+            .flatMap { texts[it].orEmpty().asSequence() }.toList()
+    }
+
+    /**
+     * Textes qui forment la question d'une paire « Non | Oui », lus sur [nodes] : sans les CONTRÔLES « Non » / « Oui »
+     * des autres lignes (voir [isYesNoControl]) ni les liens « En savoir plus » / « Voir plus » (relecture sécurité du
+     * 13/12 : « plus » est une inversion, ces liens faisaient perdre la paire). Relecture CodeRabbit (PR 41) : un simple
+     * texte « no » DANS la question (« Do you agree to » / « no » / « tracking? ») est gardé : c'est une négation.
+     */
+    private fun questionTexts(nodes: Sequence<UiNode>, texts: Map<UiNode, List<String>>): List<String> =
+        nodes.filterNot { isYesNoControl(it, texts) }
             .flatMap { texts[it].orEmpty().asSequence() }
-            .joinToString(" ")
-        if (question.isBlank()) return null
-        if (YES_NO_NEGATIVE_WORDS.any { w -> question.split(' ').any { it.startsWith(w) } }) return null
-        if (Inversions.find(question) != null) return null
-        return no to no
+            .filter { it.isNotBlank() && it !in YES_NO_LINK_TEXTS }
+            .toList()
+
+    /**
+     * Contrôle de choix « Non » / « Oui » : un seul texte, exactement « non », « no », « oui » ou « yes », porté par un
+     * élément cliquable, cochable ou radio, ou placé dans un tel élément (2 niveaux au plus). Un simple texte n'en est
+     * jamais un.
+     */
+    private fun isYesNoControl(n: UiNode, texts: Map<UiNode, List<String>>): Boolean {
+        val own = texts[n].orEmpty()
+        if (own.size != 1 || (own[0] !in YES_NO_REFUSALS && own[0] !in YES_NO_ACCEPTS)) return false
+        fun control(x: UiNode) = x.isClickable || x.isCheckable || isRadioLike(x)
+        return control(n) || n.ancestors().take(2).any(::control)
+    }
+
+    private fun UiNode.depthBelow(ancestor: UiNode): Int {
+        var d = 0
+        var p: UiNode? = this
+        while (p != null && p !== ancestor) { p = p.parent; d++ }
+        return d
+    }
+
+    /**
+     * Même règle pour toute paire « Non | Oui » (radios ou simples boutons) : la question existe, ne porte pas sur un
+     * refus (mots de [YES_NO_NEGATIVE_WORDS]) et ne contient aucune inversion. Les textes « Non » / « Oui » des AUTRES
+     * lignes ne comptent pas comme question. [requireAuthorization] : la question doit en plus demander une
+     * autorisation ([YES_NO_AUTHORIZATION_WORDS]) ; exigé pour un choix radio, dont la question est une vraie phrase.
+     * Une ligne de boutons porte le nom d'une finalité (« Mesure d'audience ») : seule la règle commune s'applique.
+     */
+    private fun yesNoQuestionAllowsNo(parts: List<String>, requireAuthorization: Boolean): Boolean {
+        val question = parts.joinToString(" ")
+        if (question.isBlank()) return false
+        val words = question.split(' ')
+        if (YES_NO_NEGATIVE_WORDS.any { w -> words.any { it.startsWith(w) } }) return false
+        if (Inversions.find(question) != null) return false
+        if (requireAuthorization && YES_NO_AUTHORIZATION_WORDS.none { w -> words.any { it.startsWith(w) } }) return false
+        return true
     }
 
     private fun pairPhrase(refuseLabels: List<String>, otherLabels: List<String>, refuseWords: List<String>): Pair<String, String>? {
@@ -697,10 +759,20 @@ class ScreenAnalyzer(private val rules: Rules, private val guard: SafetyGuard = 
                 if (partner != null) {
                     // La question de la ligne ne doit pas porter sur un refus (« Refuser la mesure d'audience ? »,
                     // « Désactiver… ? », « S'opposer… ») : « Non » y GARDERAIT les cookies. La paire est alors ignorée.
-                    val rowTexts = block.walk().filter { it !== n && it !== partner }
-                        .flatMap { allCanonTexts[it].orEmpty().asSequence() }.joinToString(" ")
-                    val negative = YES_NO_NEGATIVE_WORDS.any { w -> rowTexts.split(' ').any { it.startsWith(w) } }
-                    return@getOrPut if (negative) null else partner
+                    // Même règle que pour les radios « Non | Oui » (voir yesNoQuestionAllowsNo) : question présente,
+                    // sans mot de refus ni inversion (« Ne pas vendre mes données ? », « Decline cookies? »).
+                    val rowTexts = questionTexts(
+                        block.walk().filter { it !== n && it !== partner && !it.isDescendantOf(n) && !it.isDescendantOf(partner) },
+                        allCanonTexts,
+                    )
+                    // Relecture sécurité du 13/12 : « Non » et « Oui » souvent rangés dans leur propre petit bloc, le nom de
+                    // la finalité à côté. Bloc sans aucun intitulé : on remonte d'un niveau (3 au plus) pour le trouver.
+                    if (rowTexts.isEmpty()) {
+                        block = block.parent
+                        level++
+                        continue
+                    }
+                    return@getOrPut if (yesNoQuestionAllowsNo(rowTexts, requireAuthorization = false)) partner else null
                 }
                 block = block.parent
                 level++
@@ -1557,6 +1629,13 @@ class ScreenAnalyzer(private val rules: Rules, private val guard: SafetyGuard = 
         fun shortId(n: UiNode) = n.viewId?.lowercase()?.substringAfterLast('/')
         val prefs = allNodes.filter { shortId(it) in DIDOMI_PREFERENCES_IDS }
         if (prefs.isEmpty()) return emptySet()
+        // Relecture CodeRabbit (PR 40) : des préférences fermées peuvent rester dans l'arbre, invisibles. Elles ne
+        // prennent le relais du premier écran que si elles sont réellement affichées : l'un de leurs éléments, ou leur
+        // conteneur (relecture sécurité du 13/12 : une fois la liste défilée, titre et boutons sont hors de l'écran).
+        fun shown(n: UiNode) = n.isVisibleToUser && !n.bounds.isEmpty
+        val prefsShown = prefs.any(::shown) ||
+            allNodes.any { shortId(it) == DIDOMI_PREFERENCES_CONTAINER_ID && shown(it) }
+        if (!prefsShown) return emptySet()
         val notices = allNodes.filter { shortId(it)?.startsWith(DIDOMI_NOTICE_ID_PREFIX) == true }
         if (notices.isEmpty()) return emptySet()
         val prefsAncestors = java.util.Collections.newSetFromMap(java.util.IdentityHashMap<UiNode, Boolean>())
@@ -1739,6 +1818,27 @@ class ScreenAnalyzer(private val rules: Rules, private val guard: SafetyGuard = 
         val YES_NO_NEGATIVE_WORDS = listOf(
             "refus", "desactiv", "oppos", "bloqu", "retir", "rejet", "supprim", "interdi", "empech",
             "refuse", "disabl", "object", "block", "withdraw", "reject", "deny", "opt",
+            // Relecture CodeRabbit (PR 40) : « Decline cookies? » ; mêmes sens en allemand, espagnol, italien.
+            "declin", "deactiv", "unsubscr", "ablehn", "verweiger", "widersp", "abmeld", "rechaz", "rifiut",
+            // Relecture sécurité du 13/12 : « Autorisez-vous l'arrêt du suivi ? » : « Non » garderait le suivi.
+            "arret", "cess",
+        )
+
+        /** Liens d'une ligne de choix, jamais lus comme la question (forme canonique). */
+        val YES_NO_LINK_TEXTS = setOf(
+            "en savoir plus", "voir plus", "plus d informations", "plus d infos", "afficher plus", "details",
+            "learn more", "read more", "more info", "more information", "see more", "show more",
+            "mehr erfahren", "mehr anzeigen", "mas informacion", "ver mas",
+        )
+
+        /**
+         * Débuts de mots d'une question qui DEMANDE une autorisation (« Vous autorisez », « Acceptez-vous »,
+         * « Do you agree ») : exigés pour qu'un radio « Non » soit retenu comme refus (voir yesNoQuestionAllowsNo).
+         * « consent » n'y est pas : « Gestion du consentement », simple titre, passerait pour une question.
+         */
+        val YES_NO_AUTHORIZATION_WORDS = listOf(
+            "autoris", "autoriz", "accept", "acept", "accett", "akzept", "allow", "agree", "permet", "permit",
+            "erlaub", "zustimm", "einverstand", "einwillig",
         )
 
         val MASTER_CHOICE_PHRASES = listOf(
