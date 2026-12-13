@@ -283,11 +283,11 @@ Simulated pop-up scenarios to check the decision engine on the phone, without to
 
 ### Publishing a new version for testers (maintainer, from the phone)
 
-1. Check the version number in [`gradle.properties`](gradle.properties) (`cyrava.version`, for example `1.1.0-beta.3`): it is the only place to change, and it must be new.
+1. Set the new version number in [`gradle.properties`](gradle.properties) (`cyrava.version`, a short number such as `1.2`, `1.3`): it is the only place to change, and it must be new. In the [changelog](CHANGELOG.md), rename the "Next version (in progress)" and "Prochaine version (en cours)" headings to this number with the date (for example `## 1.2 (13/12/2026)`). The signed workflow checks both and refuses to sign if they do not match.
 2. On CodeMagic, run **"CYRAVA - tests et APK de vérification"** on `main`: everything must be green.
 3. Then run **"CYRAVA - APK signé avec ma clé (manuel)"** on `main`, and download the APK from **Artifacts**.
-4. On GitHub, create the Release: <https://github.com/nobackface571-svg/Cyrava/releases/new>. Tag `v` + the number (for example `v1.1.0-beta.3`), target `main`, title "CYRAVA 1.1.0 bêta 3", notes taken from the [changelog](CHANGELOG.md), APK attached, **"Set as a pre-release"** box ticked for a beta, then **Publish release**.
-5. In the changelog, move the "À venir (non publié)" (upcoming, unreleased) part under the heading of the new version.
+4. On GitHub, create the Release: <https://github.com/nobackface571-svg/Cyrava/releases/new>. Tag `v` + the number (for example `v1.2`), target `main`, title "CYRAVA 1.2", notes taken from the [changelog](CHANGELOG.md), APK attached, then **Publish release**.
+5. For the next changes, start a new "Next version (in progress)" / "Prochaine version (en cours)" section at the top of the changelog.
 
 > ⚠️ Changing the key requires **uninstalling** CYRAVA **once** (Android refuses an update signed with another key). Keep the original keystore and a backup off the phone.
 
