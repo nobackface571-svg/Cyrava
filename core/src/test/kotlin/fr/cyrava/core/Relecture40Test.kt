@@ -310,6 +310,62 @@ class Relecture40Test {
         assertTrue("${o.status} ${o.reason}", o.success)
     }
 
+    /**
+     * Relecture CodeRabbit (PR 41) : « Tout refuser » demandé mais NON exécuté par Android, puis la boîte disparaît et
+     * laisse une page de navigateur qui parle de cookies (interrupteur, « Enregistrer »). Aucune lecture suivante ne
+     * doit agir sur cette page, et le résultat n'est jamais un succès.
+     */
+    @Test fun `fermeture non executee - la page derriere n'est jamais touchee aux lectures suivantes`() {
+        val app = object : FakeApp("com.android.chrome") {
+            var gone = false
+            var pageTouched = false
+            override fun build(): SnapshotNode = window(node("android.webkit.WebView", bounds = Bounds(0, 0, 1080, 2300), children = listOf(
+                if (!gone) {
+                    node("android.app.Dialog", bounds = Bounds(40, 1500, 1040, 2200), children = listOf(
+                        text("Nous et nos partenaires utilisons des cookies et vos données personnelles."),
+                        button("Tout refuser"),
+                        button("Tout accepter"),
+                    ))
+                } else {
+                    node(bounds = Bounds(0, 0, 1080, 2300), children = listOf(
+                        text("Article : comment les sites utilisent les cookies et vos données personnelles avec leurs partenaires."),
+                        Tree.switch("Notifications", true).onClick { pageTouched = true },
+                        button("Enregistrer").onClick { pageTouched = true },
+                        button("Options").onClick { pageTouched = true },
+                    ))
+                },
+            )))
+        }
+        val clock = FakeClock()
+        val engine = RefusalEngine(rules) { clock.now }
+        var outcome: Outcome? = null
+        var acts = 0
+        repeat(300) {
+            if (outcome != null) return@repeat
+            when (val step = engine.next(Screen(app.packageName, app.render()))) {
+                Step.Idle -> clock.advance(250)
+                is Step.Wait -> clock.advance(step.delayMs)
+                is Step.Act -> {
+                    acts++
+                    if (acts == 1) {
+                        assertTrue(step.description, step.description.startsWith("refus") || step.description.startsWith("global"))
+                        // Android n'exécute pas le refus ; la boîte disparaît pour une autre raison.
+                        engine.recordExecution(ActionExecutionStats(requested = 1, executed = 0, blocked = 1))
+                        app.gone = true
+                    } else {
+                        step.ops.forEach(app::perform)
+                        engine.recordExecution(ActionExecutionStats(requested = step.ops.size, executed = step.ops.size))
+                    }
+                    clock.advance(250)
+                }
+                is Step.Done -> outcome = step.outcome
+            }
+        }
+        assertEquals("une seule action (le refus non exécuté)", 1, acts)
+        assertFalse("la page derrière a été touchée", app.pageTouched)
+        assertFalse(outcome?.success == true)
+    }
+
     /** Lignes « Non | Oui » dont aucun « Non » n'est jamais exécuté par Android ; l'écran change quand même. */
     @Test fun `Non jamais execute par Android - Enregistrer jamais touche`() {
         val app = object : FakeApp("com.opera.browser") {

@@ -658,8 +658,9 @@ class RefusalEngine(
         //    session (fil XDA, 17 h 48 : les boutons « gras / souligné » de l'éditeur de réponse, 14 s de
         //    défilements et de clics alors que l'analyse disait « pas une fenêtre de consentement »).
         // Relecture CodeRabbit (PR 41) : une tentative de fermeture, même NON exécutée par Android, garde cette protection
-        // (la page derrière n'est jamais prise pour la fenêtre) ; elle n'est pas comptée comme faite pour autant.
-        val afterClosing = s.closingClicks > 0 || (s.lastOp as? PendingOp.Button)?.closing == true
+        // pour TOUTE la suite de la session (la page derrière n'est jamais prise pour la fenêtre, à la 2e lecture comme à
+        // la 1re) ; elle n'est pas comptée comme faite pour autant (closingClicks inchangé).
+        val afterClosing = s.closingClicks > 0 || s.closingAttempted || (s.lastOp as? PendingOp.Button)?.closing == true
         // Marqueur générique exclu (GitHub, 10/12) : le conteneur « wcpCookiePreferenceCtrl » reste dans la page une
         // fois la fenêtre de GitHub fermée ; la page de la pull request passait encore pour la fenêtre.
         val pageNotWindow = BrowserPolicy.isBrowser(screen.packageName) && a.pageWide && !a.pageWideChoice &&
@@ -701,6 +702,9 @@ class RefusalEngine(
         } else if (last is PendingOp.Button && s.buttonNotExecuted) {
             // Écran changé, mais le clic n'a pas été exécuté : rien n'est compté (voir recordExecution).
             s.noEffect.merge(last.key, 1, Int::plus)
+            // Fermeture tentée et plus de vraie fenêtre : on n'agit plus sur ce qui apparaît derrière (comme après une
+            // fermeture faite), mais sans succès possible, puisque closingClicks reste à 0.
+            if (last.closing && !realWindow) s.closingPending = true
         } else if (last is PendingOp.Button) {
             s.doneKeys.add(last.key)
             if (last.closing) {
@@ -1364,6 +1368,7 @@ class RefusalEngine(
                 val key = "selection|$label"
                 if (key !in s.doneKeys && (s.noEffect[key] ?: 0) < MAX_NO_EFFECT) {
                     deferClosingOnPartial(s)?.let { return it }
+                    s.closingAttempted = true
                     s.closedByRefusal = false
                     s.clickedKinds += ButtonKind.CONFIRM
                     return act(
@@ -1786,6 +1791,8 @@ class RefusalEngine(
         // Mode prudent : une fenêtre ne se ferme (validation, refus) que sur une lecture COMPLÈTE de
         // l'écran. Sur une lecture partielle, on relit tout d'abord ; la même décision sera reprise.
         if (closing) deferClosingOnPartial(s)?.let { return it }
+        // Tentative de fermeture : jamais remise par recordExecution (voir afterClosing dans [next]).
+        if (closing) s.closingAttempted = true
         s.clickedKinds += b.kind
         if (b.kind == ButtonKind.REFUSE || b.kind == ButtonKind.GLOBAL_REJECT) s.refusalControlsActed = true
         if (b.kind == ButtonKind.CONFIRM) s.confirmClicked = true
@@ -2168,6 +2175,8 @@ class RefusalEngine(
         var closingPending = false
         /** Le dernier clic de bouton n'a pas été exécuté par Android (voir recordExecution). */
         var buttonNotExecuted = false
+        /** Un refus ou une validation a été DEMANDÉ dans cette session (exécuté ou non) ; jamais remis à faux. */
+        var closingAttempted = false
         /** Clés des radios de refus vus affichés et sélectionnés pendant la session. */
         val radioRefusalsShown = HashSet<String>()
         /** Notes de la session au début de l'étape en cours (voir [next] et recordExecution). */

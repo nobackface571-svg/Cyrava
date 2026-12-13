@@ -47,8 +47,9 @@ téléphone » (règle de sécurité ci-dessous) ; le propriétaire fait lui-mê
   (surtout dans `core/`), écrire d'abord un test JUnit qui échoue, puis corriger jusqu'à ce qu'il passe.
 - **Chercher la vraie cause.** Ne pas s'arrêter à la première explication plausible : vérifier qu'elle
   explique tous les symptômes, et chercher (`grep`) les autres endroits du code touchés par le même problème.
-- **Relire tout le diff avant de rendre** (`git diff`), en cherchant activement au moins 3 bugs,
-  comme si c'était le code de quelqu'un d'autre.
+- **Relire tout le diff avant de rendre**, en cherchant activement au moins 3 bugs, comme si c'était le
+  code de quelqu'un d'autre. Comparer avec le commit de départ (`git diff origin/main...HEAD`, en plus de
+  `git diff`) : une fois les modifications enregistrées, `git diff` seul n'affiche plus rien.
 - **Relecture indépendante** pour les changements importants : agents `verificateur` et
   `relecteur-securite`, CodeRabbit sur la pull request, ou une nouvelle conversation qui ne voit que le diff.
 - **Un sujet par session.** Si la conversation devient longue, conseiller d'en ouvrir une nouvelle.
