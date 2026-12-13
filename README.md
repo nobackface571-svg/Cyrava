@@ -39,7 +39,7 @@ What changed, and why (details in [CHANGELOG.md](CHANGELOG.md)):
 
 **13/12 — version 1.2** (download it from the [Releases](https://github.com/nobackface571-svg/Cyrava/releases) tab):
 
-> ⚠️ **After installing 1.2, turn the accessibility service back on** (Settings › Accessibility › Installed apps › CYRAVA) **and re-add the quick tiles**: Android identifies them by their technical name, which changed. Settings, history and monitored apps are kept.
+> ⚠️ **After installing 1.2, turn the accessibility service back on** (Settings › Accessibility › Installed apps › CYRAVA) **and re-add the quick tiles**: Android identifies them by their technical name, which changed. Settings, history and monitored apps are kept when you install the official Release over an official Release (same signing key). An APK signed with another key cannot be installed over it: before any uninstall, back up your settings and history (section [9](#9-backup-export-and-rules-files)).
 
 - **New "holographic cockpit" interface** on every screen, with a redesigned Home screen and a 7-day chart in the history.
 - **Spanish and German**: the app is now available in 4 languages.
@@ -280,9 +280,9 @@ Simulated pop-up scenarios to check the decision engine on the phone, without to
 4. the browser is not Samsung Internet;
 5. otherwise, make a capture in the diagnostic centre: this pop-up's wording is probably unknown.
 
-**When uninstalling, I still see `fr.refusbot`.** That is the old beta 1 (identifier `fr.refusbot`), still installed next to the current one (`fr.cyrava`): for Android, they are two different apps. Uninstall the one showing `fr.refusbot`.
+**When uninstalling, I still see `fr.refusbot`.** That is the old beta 1 (identifier `fr.refusbot`), still installed next to the current one (`fr.cyrava`): for Android, they are two different apps. Its settings and history are not carried over to the current version: uninstalling it deletes them. Then uninstall the one showing `fr.refusbot`.
 
-**After updating to 1.2, CYRAVA no longer does anything.** Since 1.2, the accessibility service and the quick tiles have a new technical name, so Android turns them off after the update. Turn the service back on (Settings › Accessibility › Installed apps › CYRAVA) and re-add the quick tiles. Settings, history and monitored apps are kept.
+**After updating to 1.2, CYRAVA no longer does anything.** Since 1.2, the accessibility service and the quick tiles have a new technical name, so Android turns them off after the update. Turn the service back on (Settings › Accessibility › Installed apps › CYRAVA) and re-add the quick tiles. Settings, history and monitored apps are kept, as long as the update has the same signing key (official Release over official Release).
 
 **"Partial rejection": is it serious?** The rejection was saved but not everything could be checked. The reason is in the history. To avoid it, leave "Don't confirm when in doubt" on: you will then finish the rare doubtful pop-ups yourself.
 

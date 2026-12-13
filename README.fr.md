@@ -39,7 +39,7 @@ Ce qui a changé, et pourquoi (détail dans [CHANGELOG.md](CHANGELOG.md)) :
 
 **13/12 — version 1.2** (à télécharger dans l'onglet [Releases](https://github.com/nobackface571-svg/Cyrava/releases)) :
 
-> ⚠️ **Après l'installation de la 1.2, réactivez le service d'accessibilité** (Paramètres › Accessibilité › Applis installées › CYRAVA) **et remettez les tuiles rapides** : Android les reconnaît à leur nom technique, qui a changé. Réglages, historique et applis surveillées sont conservés.
+> ⚠️ **Après l'installation de la 1.2, réactivez le service d'accessibilité** (Paramètres › Accessibilité › Applis installées › CYRAVA) **et remettez les tuiles rapides** : Android les reconnaît à leur nom technique, qui a changé. Réglages, historique et applis surveillées sont conservés si vous installez la Release officielle par-dessus une Release officielle (même clé de signature). Un APK signé avec une autre clé ne s'installe pas par-dessus : avant toute désinstallation, sauvegardez réglages et historique (section [9](#9-sauvegarde-export-et-fichiers-de-règles)).
 
 - **Nouvelle interface « cockpit holographique »** sur tous les écrans, avec un Accueil repensé et un graphique des 7 derniers jours dans l'historique.
 - **Espagnol et allemand** : l'appli existe maintenant en 4 langues.
@@ -280,9 +280,9 @@ Scénarios de fenêtres simulées pour vérifier le moteur de décision sur le t
 4. le navigateur n'est pas Samsung Internet ;
 5. sinon, faites une capture dans le centre de diagnostic : la formulation de cette fenêtre est sans doute inconnue.
 
-**En désinstallant, je vois encore `fr.refusbot`.** C'est l'ancienne bêta 1 (identifiant `fr.refusbot`), restée installée à côté de la version actuelle (`fr.cyrava`) : pour Android, ce sont deux applis différentes. Désinstallez celle qui affiche `fr.refusbot`.
+**En désinstallant, je vois encore `fr.refusbot`.** C'est l'ancienne bêta 1 (identifiant `fr.refusbot`), restée installée à côté de la version actuelle (`fr.cyrava`) : pour Android, ce sont deux applis différentes. Ses réglages et son historique ne sont pas repris par la version actuelle : ils seront perdus en la désinstallant. Désinstallez ensuite celle qui affiche `fr.refusbot`.
 
-**Après la mise à jour vers la 1.2, CYRAVA ne fait plus rien.** Depuis la 1.2, le service d'accessibilité et les tuiles rapides ont un nouveau nom technique : Android les désactive après la mise à jour. Réactivez le service (Paramètres › Accessibilité › Applis installées › CYRAVA) et remettez les tuiles rapides. Réglages, historique et applis surveillées sont conservés.
+**Après la mise à jour vers la 1.2, CYRAVA ne fait plus rien.** Depuis la 1.2, le service d'accessibilité et les tuiles rapides ont un nouveau nom technique : Android les désactive après la mise à jour. Réactivez le service (Paramètres › Accessibilité › Applis installées › CYRAVA) et remettez les tuiles rapides. Réglages, historique et applis surveillées sont conservés, tant que la mise à jour a la même clé de signature (Release officielle par-dessus Release officielle).
 
 **« Refus partiel », est-ce grave ?** Le refus a été enregistré mais tout n'a pas pu être vérifié. Le motif est dans l'historique. Pour l'éviter, laissez « Ne pas valider dans le doute » activé : vous finirez alors vous-même les rares fenêtres douteuses.
 
