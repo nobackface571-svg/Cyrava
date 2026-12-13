@@ -487,6 +487,11 @@ class RefusalEngine(
             // Ne pas journaliser les écrans ordinaires (jeux, réglages, etc.) contenant des mots-clés.
             if (!a.isConsent || (s == null && !a.canStartSession)) {
                 if (s == null) return Step.Idle
+                // Relecture CodeRabbit (PR 41) : « Tout refuser » demandé mais NON exécuté par Android, puis fenêtre
+                // disparue : jamais un succès (même règle que hors capture tronquée).
+                if (s.truncatedDirectClick && s.buttonNotExecuted) {
+                    return finish(s, a, false, "la fenêtre s'est fermée sans validation", diagnostic = true, interrupted = true)
+                }
                 if (s.truncatedDirectClick) {
                     // « Tout refuser » a été cliqué et la fenêtre a disparu : même vérification de
                     // disparition qu'en temps normal, puis résultat « non vérifiable ».
@@ -528,6 +533,7 @@ class RefusalEngine(
                 }
                 s = Session(screen.packageName, now, windowKey(screen.packageName, a), a.platform, a.confidence, a.structureSignature, a.lightFingerprint)
                 s.controlsRecognized = recognizedControlCount(a)
+                s.beforeStep = s.flags()
                 s.captureTruncated = truncated
                 session = s
             }
@@ -651,7 +657,9 @@ class RefusalEngine(
         // 2. Sur une plateforme inconnue, des interrupteurs trouvés dans la page entière ne prolongent pas la
         //    session (fil XDA, 17 h 48 : les boutons « gras / souligné » de l'éditeur de réponse, 14 s de
         //    défilements et de clics alors que l'analyse disait « pas une fenêtre de consentement »).
-        val afterClosing = s.closingClicks > 0 || ((s.lastOp as? PendingOp.Button)?.closing == true && !s.buttonNotExecuted)
+        // Relecture CodeRabbit (PR 41) : une tentative de fermeture, même NON exécutée par Android, garde cette protection
+        // (la page derrière n'est jamais prise pour la fenêtre) ; elle n'est pas comptée comme faite pour autant.
+        val afterClosing = s.closingClicks > 0 || (s.lastOp as? PendingOp.Button)?.closing == true
         // Marqueur générique exclu (GitHub, 10/12) : le conteneur « wcpCookiePreferenceCtrl » reste dans la page une
         // fois la fenêtre de GitHub fermée ; la page de la pull request passait encore pour la fenêtre.
         val pageNotWindow = BrowserPolicy.isBrowser(screen.packageName) && a.pageWide && !a.pageWideChoice &&
@@ -716,6 +724,8 @@ class RefusalEngine(
 
         // Suivi des interrupteurs décochés.
         s.seenToggles.addAll(a.toggleStates.keys)
+        // Radios de refus vus affichés et sélectionnés (voir radioRefusalsShown).
+        a.buttons(ButtonKind.RADIO_REFUSE).forEach { if (it.selected == true && shownOnScreen(it)) s.radioRefusalsShown.add(it.key) }
         // Dernier état connu de CHAQUE interrupteur vu, même défilé hors de l'écran depuis.
         s.lastToggleStates.putAll(a.toggleStates)
         // Libellé lisible de chaque interrupteur vu (pour nommer les non vérifiés dans le diagnostic).
@@ -1191,7 +1201,7 @@ class RefusalEngine(
                 // ne suffit pas (contrôle peut-être inactif, d'un autre panneau) : au moins un refus doit être affiché.
                 val radiosRefused = a.buttons(ButtonKind.RADIO_REFUSE).let { rs ->
                     rs.isNotEmpty() && rs.all { it.selected == true }
-                } && visibleRadioRefusal(a)
+                } && radioRefusalsShown(s, a)
                 if (a.toggleStates.isEmpty() && !masterRefused && !radiosRefused) {
                     return fallbackOr("seul un bouton de validation est proposé : rien n'a été refusé, aucun clic")
                 }
@@ -1279,7 +1289,7 @@ class RefusalEngine(
             // dont la page n'a pas été vue ne prouve rien.
             if (s.method == RefusalMethod.OPTIONS && s.seenToggles.isEmpty() &&
                 a.toggleStates.isEmpty() && !s.refusalControlsActed && !masterRefused &&
-                !(radiosReadableAndRefused(s, a) && visibleRadioRefusal(a))
+                !(radiosReadableAndRefused(s, a) && radioRefusalsShown(s, a))
             ) {
                 // Finalités toutes sur « Refuser », mais choix des partenaires jamais vus réglés (page pas encore
                 // ouverte, touchée sans effet, ou quittée sans « Bloquer » général vu) : motif exact, et ces
@@ -1538,11 +1548,17 @@ class RefusalEngine(
         }
     }
 
-    /** Au moins un radio de refus sélectionné est réellement affiché (visible, bornes non vides) sur cet écran. */
-    private fun visibleRadioRefusal(a: ScreenAnalysis): Boolean =
-        a.buttons(ButtonKind.RADIO_REFUSE).any {
-            it.selected == true && it.labelNode.isVisibleToUser && !it.labelNode.bounds.isEmpty
-        }
+    private fun shownOnScreen(b: ButtonCandidate): Boolean = b.labelNode.isVisibleToUser && !b.labelNode.bounds.isEmpty
+
+    /**
+     * Chaque radio de refus de cet écran a été vu AFFICHÉ et sélectionné, maintenant ou plus tôt dans la session
+     * (relecture CodeRabbit, PR 41 : un radio sorti de l'écran pendant le défilement vers « Enregistrer » garde la
+     * preuve de son affichage). Un radio jamais affiché ne compte jamais.
+     */
+    private fun radioRefusalsShown(s: Session, a: ScreenAnalysis): Boolean {
+        val refusals = a.buttons(ButtonKind.RADIO_REFUSE)
+        return refusals.isNotEmpty() && refusals.all { it.selected == true && (shownOnScreen(it) || it.key in s.radioRefusalsShown) }
+    }
 
     /** Finalités toutes relues sur « Refuser », dans une fenêtre sans page des partenaires (voir la validation). */
     private fun radiosReadableAndRefused(s: Session, a: ScreenAnalysis): Boolean {
@@ -2152,6 +2168,8 @@ class RefusalEngine(
         var closingPending = false
         /** Le dernier clic de bouton n'a pas été exécuté par Android (voir recordExecution). */
         var buttonNotExecuted = false
+        /** Clés des radios de refus vus affichés et sélectionnés pendant la session. */
+        val radioRefusalsShown = HashSet<String>()
         /** Notes de la session au début de l'étape en cours (voir [next] et recordExecution). */
         var beforeStep: StepFlags? = null
 

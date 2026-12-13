@@ -91,6 +91,22 @@ class Relecture40Test {
         assertTrue(a.buttons.map(::canon).toString(), a.buttons(ButtonKind.REFUSE).none { canon(it) == "non" })
     }
 
+    private fun splitQuestionRadios(vararg parts: String) = window(
+        text("Nous et nos partenaires utilisons des cookies et vos données personnelles."),
+        node(children = parts.map { text(it) } + listOf(radio("No", false), radio("Yes", false))),
+        button("Enregistrer"),
+    )
+
+    @Test fun `radio - question coupee contenant no - No n'est jamais un refus`() {
+        val a = analyzer.analyze(splitQuestionRadios("Do you agree to", "no", "tracking?"))
+        assertTrue("« no » de la question est une négation : ${a.buttons.map(::canon)}", a.buttons(ButtonKind.RADIO_REFUSE).isEmpty())
+    }
+
+    @Test fun `radio - question coupee affirmative - No retenu`() {
+        val a = analyzer.analyze(splitQuestionRadios("Do you agree to", "tracking?"))
+        assertEquals("no", a.buttons(ButtonKind.RADIO_REFUSE).singleOrNull()?.let(::canon))
+    }
+
     @Test fun `radio - Autorisez-vous l'arret du suivi - aucun refus`() {
         val a = analyzer.analyze(yesNoRadios("Autorisez-vous l'arrêt du suivi ?"))
         assertTrue(a.buttons(ButtonKind.RADIO_REFUSE).isEmpty())
@@ -241,7 +257,7 @@ class Relecture40Test {
         }
     }
 
-    private fun runWithFirstClosingClick(executed: Int): Outcome {
+    private fun runWithFirstClosingClick(executed: Int, truncated: Boolean = false): Outcome {
         val app = Banner()
         val clock = FakeClock()
         val engine = RefusalEngine(rules) { clock.now }
@@ -249,7 +265,7 @@ class Relecture40Test {
         var firstClickHandled = false
         repeat(300) {
             if (outcome != null) return@repeat
-            when (val step = engine.next(Screen(app.packageName, app.render()))) {
+            when (val step = engine.next(Screen(app.packageName, app.render(), isTruncated = truncated))) {
                 Step.Idle -> error("inactif avant la fin")
                 is Step.Wait -> clock.advance(step.delayMs)
                 is Step.Act -> {
@@ -276,6 +292,17 @@ class Relecture40Test {
     @Test fun `refus non execute par Android puis fenetre disparue - jamais un succes`() {
         val o = runWithFirstClosingClick(executed = 0)
         assertFalse("${o.status} ${o.reason}", o.success)
+    }
+
+    @Test fun `capture tronquee - refus non execute par Android puis fenetre disparue - jamais un succes`() {
+        val o = runWithFirstClosingClick(executed = 0, truncated = true)
+        assertFalse("${o.status} ${o.reason}", o.success)
+    }
+
+    @Test fun `capture tronquee - refus execute par Android puis fenetre disparue - succes non verifie comme avant`() {
+        val o = runWithFirstClosingClick(executed = 1, truncated = true)
+        assertTrue("${o.status} ${o.reason}", o.success)
+        assertFalse(o.status.isVerified)
     }
 
     @Test fun `refus execute par Android puis fenetre disparue - succes comme avant`() {
