@@ -299,6 +299,8 @@
     <string name="ntf_capture">Capture incomplète dans %1$s (refus non établi)</string>
     <string name="ntf_paywall">Mur payant dans %1$s : rien cliqué</string>
     <string name="ntf_impossible">Refus impossible dans %1$s</string>
+    <string name="ntf_no_choice">Aucun refus proposé dans %1$s : rien cliqué</string>
+    <string name="ntf_by_hand">Refus à faire à la main dans %1$s</string>
     <string name="ntf_interrupted">Traitement interrompu dans %1$s</string>
     <string name="ntf_observed">Fenêtre de consentement observée dans %1$s</string>
     <string name="ntf_handed">À terminer vous-même dans %1$s</string>
@@ -431,6 +433,9 @@
     <string name="diag_step2">Touchez « Capturer dans 5 secondes » puis ouvrez l\'appli sur la fenêtre de cookies.</string>
     <string name="diag_step3">Ou, depuis l\'appli, déroulez les réglages rapides et touchez la tuile « Capturer l\'écran ».</string>
     <string name="diag_need_service">Activez d\'abord le service d\'accessibilité.</string>
+    <string name="diag_forget">Oublier les fenêtres déjà traitées</string>
+    <string name="diag_forget_done">Fenêtres oubliées : elles seront traitées de nouveau</string>
+    <string name="diag_forget_note">Pour refaire un essai tout de suite : après un refus ou un échec, CYRAVA laisse sinon la même fenêtre tranquille quelques minutes.</string>
     <string name="diag_countdown">Capture dans %1$d s… ouvrez l\'appli</string>
     <string name="diag_capture_btn">Capturer dans 5 secondes</string>
     <string name="diag_service_off">Le service d\'accessibilité doit être actif (voir l\'onglet Accueil).</string>

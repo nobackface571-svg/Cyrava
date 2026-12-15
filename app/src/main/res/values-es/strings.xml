@@ -293,6 +293,8 @@
     <string name="ntf_capture">Captura incompleta en %1$s (rechazo no confirmado)</string>
     <string name="ntf_paywall">Muro de pago en %1$s: no se ha pulsado nada</string>
     <string name="ntf_impossible">Rechazo imposible en %1$s</string>
+    <string name="ntf_no_choice">Ningún rechazo ofrecido en %1$s: no se ha pulsado nada</string>
+    <string name="ntf_by_hand">Rechazo que hacer a mano en %1$s</string>
     <string name="ntf_interrupted">Proceso interrumpido en %1$s</string>
     <string name="ntf_observed">Ventana de consentimiento observada en %1$s</string>
     <string name="ntf_handed">Termínalo tú mismo en %1$s</string>
@@ -425,6 +427,9 @@
     <string name="diag_step2">Pulsa «Capturar en 5 segundos» y abre la aplicación en su ventana de cookies.</string>
     <string name="diag_step3">O bien, desde la aplicación, despliega los ajustes rápidos y pulsa el acceso «Capturar pantalla».</string>
     <string name="diag_need_service">Activa primero el servicio de accesibilidad.</string>
+    <string name="diag_forget">Olvidar las ventanas ya tratadas</string>
+    <string name="diag_forget_done">Ventanas olvidadas: se tratarán de nuevo</string>
+    <string name="diag_forget_note">Para volver a probar enseguida: tras un rechazo o un fallo, CYRAVA deja si no la misma ventana tranquila unos minutos.</string>
     <string name="diag_countdown">Captura en %1$d s… abre la aplicación</string>
     <string name="diag_capture_btn">Capturar en 5 segundos</string>
     <string name="diag_service_off">El servicio de accesibilidad debe estar activado (ver la pestaña Inicio).</string>

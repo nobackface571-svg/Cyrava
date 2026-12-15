@@ -18,6 +18,7 @@ import fr.cyrava.core.DiagnosticThrottle
 import fr.cyrava.core.IdlePacing
 import fr.cyrava.core.Outcome
 import fr.cyrava.core.Op
+import fr.cyrava.core.OpLog
 import fr.cyrava.core.PartialReadPolicy
 import fr.cyrava.core.OutcomeStatus
 import fr.cyrava.core.Policy
@@ -310,7 +311,12 @@ class CyravaAccessibilityService : AccessibilityService() {
                 if (capture == null) {
                     // Fenêtre momentanément indisponible, ou l'utilisateur a quitté l'appli.
                     if (!engine.isActive || ++missing > 3) {
+                        // Essais du 15/12 (Military Overturn) : session en cours et plus aucun écran lisible (publicité,
+                        // autre activité, appli quittée). Avant, la session était effacée sans rien écrire : aucun
+                        // résultat dans l'historique. Le moteur conclut maintenant comme d'habitude (voir windowLost).
+                        val lost = engine.windowLost()
                         engine.reset()
+                        if (lost != null) onOutcome(lost, timing.summary())
                         return
                     }
                     timing.measure(Phase.WAITS) { delay(limits.waitAfterClickMs) }
@@ -359,6 +365,8 @@ class CyravaAccessibilityService : AccessibilityService() {
                             // Type d'étape seulement (« refus », « options »…) : le libellé du bouton est du texte d'écran,
                             // réservé aux fichiers de diagnostic (contre-audit N5).
                             Log.d(TAG, "${capture.screen.packageName} : ${step.description.substringBefore(" :").substringBefore(" «")}")
+                            // Détail de chaque geste, sans texte de l'écran : type de cible, position, visibilité (15/12).
+                            step.ops.forEach { Log.d(TAG, "  ${OpLog.describe(it)}") }
                             val phase = when {
                                 step.ops.all { it is Op.Click && it.isToggle } -> Phase.TOGGLES
                                 step.ops.all { it is Op.Scroll || it is Op.Swipe || it is Op.ShowOnScreen } -> Phase.SCROLL
@@ -423,6 +431,16 @@ class CyravaAccessibilityService : AccessibilityService() {
         refusBot.appScope.launch(worker) {
             if (!::engine.isInitialized) return@launch
             engine.abort(reason)?.let { onOutcome(it) }
+        }
+    }
+
+    /**
+     * Centre de diagnostic (15/12) : oublie les fenêtres déjà traitées (pauses après refus ou échec), pour refaire un
+     * essai tout de suite. Sur le fil de travail du moteur, comme toute autre opération sur le moteur.
+     */
+    fun forgetHandledWindows() {
+        refusBot.appScope.launch(worker) {
+            if (::engine.isInitialized) engine.forgetHandledWindows()
         }
     }
 

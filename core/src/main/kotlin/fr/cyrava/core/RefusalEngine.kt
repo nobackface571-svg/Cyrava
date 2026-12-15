@@ -288,6 +288,18 @@ class RefusalEngine(
      */
     private val shortCooldowns = HashMap<String, Pair<Long, Int>>()
 
+    /**
+     * Bouton « Oublier les fenêtres déjà traitées » du Centre de diagnostic (demande du 15/12) : efface les pauses
+     * posées après un refus (20 s) ou un échec (10 min), et les préférences notées inutilisables, pour refaire un essai
+     * tout de suite sans redémarrer le téléphone. La session en cours n'est pas touchée. Ne clique rien.
+     */
+    fun forgetHandledWindows() {
+        cooldowns.clear()
+        shortCooldowns.clear()
+        unusablePreferences.clear()
+        unusablePreferenceApps.clear()
+    }
+
     /** Reprend les délais d'un ancien moteur (règles changées) : la fenêtre traitée n'est pas refaite. */
     fun adoptCooldowns(previous: RefusalEngine) {
         cooldowns.putAll(previous.cooldowns)
@@ -426,6 +438,31 @@ class RefusalEngine(
         // Aucune nouvelle action sur cette appli pendant le délai de grâce, quelle que soit la page affichée.
         cooldowns[s.packageName] = (clock() + limits.failureCooldownMs) to setOf(ANY_WINDOW)
         return outcome
+    }
+
+    /**
+     * Plus aucun écran lisible pour la session en cours (essais du 15/12, jeu Military Overturn) : après la
+     * validation, la fenêtre a disparu puis l'appli n'a plus fourni d'écran (publicité, autre activité, appli
+     * quittée). Le service abandonnait la session sans rien écrire : aucun résultat dans l'historique. Renvoie le
+     * résultat de la session, ou null sans session.
+     *
+     * Succès seulement si la fenêtre a déjà été vue disparue APRÈS une fermeture réellement exécutée (refus ou
+     * validation), exactement comme à la fin normale de la vérification de disparition ; sinon « fenêtre quittée
+     * avant la fin » (interrompue). Ne clique rien.
+     */
+    fun windowLost(): Outcome? {
+        val s = session ?: return null
+        val a = lastAnalysis ?: run {
+            session = null
+            return null
+        }
+        val goneAfterClosing = s.closingClicks > 0 && s.goneChecks > 0 && s.lastOp == null && !s.buttonNotExecuted
+        val step = if (goneAfterClosing) {
+            finish(s, a, true, null)
+        } else {
+            finish(s, a, success = false, reason = "fenêtre quittée avant la fin", diagnostic = false, interrupted = true)
+        }
+        return (step as Step.Done).outcome
     }
 
     /**
@@ -1759,6 +1796,26 @@ class RefusalEngine(
         return click(s, a, back, closing = false, "retour au premier écran (préférences inutilisables) : « ${back.phrase} »")
     }
 
+    /**
+     * Élément d'une page web sans surface, ou à cheval sur le BAS de la zone de la page : son haut est dans la page,
+     * son bas dessous (sous la barre du navigateur). Voir [click]. Limité aux pages web (WebView, navigateur ou contenu
+     * web) : les applis natives annoncent souvent des zones plus petites que leur contenu, sans que ce contenu soit
+     * caché. Seulement la position : rien n'est cliqué.
+     */
+    private fun partlyOffscreen(n: UiNode, packageName: String): Boolean {
+        // 1. Page annoncée comme WebView (Chrome, Opera, Brave, Edge, jeux à fenêtre web…).
+        // 2. Sinon (demande du 15/12 : ne pas dépendre du seul nom « WebView »), dans un navigateur ou pour un élément
+        //    de contenu web (rôle web publié) : la zone défilante la plus large qui le contient, c'est-à-dire la page
+        //    (Firefox/GeckoView ou un navigateur qui nomme sa page autrement).
+        val page = n.ancestors().firstOrNull { it.className.contains("WebView", ignoreCase = true) && !it.bounds.isEmpty }
+            ?: n.takeIf { BrowserPolicy.isBrowser(packageName) || it.webRole != null || it.ancestors().any { p -> p.webRole != null } }
+                ?.ancestors()?.filter { it.isScrollable && !it.bounds.isEmpty }?.lastOrNull()
+            ?: return false
+        val b = n.bounds
+        if (b.isEmpty) return true
+        return b.top < page.bounds.bottom && b.bottom > page.bounds.bottom
+    }
+
     /** Premier bouton utilisable de cette catégorie (visible en priorité), hors boutons déjà traités. */
     private fun pick(
         s: Session,
@@ -1791,6 +1848,16 @@ class RefusalEngine(
     }
 
     private fun click(s: Session, a: ScreenAnalysis, b: ButtonCandidate, closing: Boolean, description: String): Step {
+        // Essais du 15/12 (Opera, fenêtre Google « Avant d'accéder à Google ») : « Tout refuser » est annoncé visible
+        // et cliquable, mais collé au bas de la page, hauteur nulle ou en partie sous la barre du navigateur (il est
+        // plus bas, hors de l'écran). Opera ignore l'action d'accessibilité sur un tel bouton : la fenêtre ne bougeait
+        // pas et CYRAVA concluait « Refus impossible ». Valable pour tout bouton de toute page web (navigateur ou jeu) : un
+        // bouton sans surface, ou à cheval sur le bas de la page, est d'abord amené à l'écran (« faire
+        // apparaître », jamais un clic), une seule fois ; l'étape suivante relit l'écran et reprend la même décision
+        // avec les contrôles habituels. S'il reste dehors (pied de fenêtre fixe), il est cliqué comme avant.
+        if (b.target != null && partlyOffscreen(b.labelNode, s.packageName) && s.revealedBeforeClick.add(b.key)) {
+            return act(s, a, listOf(Op.ShowOnScreen(b.labelNode, b.label)), PendingOp.Reveal, "amener le bouton à l'écran", countsAsAction = false)
+        }
         // Mode prudent : une fenêtre ne se ferme (validation, refus) que sur une lecture COMPLÈTE de
         // l'écran. Sur une lecture partielle, on relit tout d'abord ; la même décision sera reprise.
         if (closing) deferClosingOnPartial(s)?.let { return it }
@@ -2299,6 +2366,8 @@ class RefusalEngine(
 
         /** « Tout refuser » déjà amené à l'écran d'un coup après un défilement impossible (une fois). */
         var refusalRevealed = false
+        /** Boutons sans surface à l'écran déjà amenés à l'écran une fois avant leur clic (voir [click]). */
+        val revealedBeforeClick = HashSet<String>()
 
         /** Onglets de catégories (OneTrust) : ouverts ou affichés, amenés à l'écran, sautés, dernier ouvert. */
         val visitedCategories = HashSet<String>()

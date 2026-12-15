@@ -293,6 +293,8 @@
     <string name="ntf_capture">Incomplete capture in %1$s (rejection not confirmed)</string>
     <string name="ntf_paywall">Paywall in %1$s: nothing clicked</string>
     <string name="ntf_impossible">Rejection impossible in %1$s</string>
+    <string name="ntf_no_choice">No rejection offered in %1$s: nothing clicked</string>
+    <string name="ntf_by_hand">Rejection to do by hand in %1$s</string>
     <string name="ntf_interrupted">Handling interrupted in %1$s</string>
     <string name="ntf_observed">Consent window observed in %1$s</string>
     <string name="ntf_handed">Finish it yourself in %1$s</string>
@@ -425,6 +427,9 @@
     <string name="diag_step2">Tap “Capture in 5 seconds”, then open the app on its cookie window.</string>
     <string name="diag_step3">Or, from the app, pull down quick settings and tap the “Capture screen” tile.</string>
     <string name="diag_need_service">Turn on the accessibility service first.</string>
+    <string name="diag_forget">Forget windows already handled</string>
+    <string name="diag_forget_done">Windows forgotten: they will be handled again</string>
+    <string name="diag_forget_note">To try again right away: after a rejection or a failure, CYRAVA otherwise leaves the same window alone for a few minutes.</string>
     <string name="diag_countdown">Capture in %1$d s… open the app</string>
     <string name="diag_capture_btn">Capture in 5 seconds</string>
     <string name="diag_service_off">The accessibility service must be on (see the Home tab).</string>

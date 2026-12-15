@@ -293,6 +293,8 @@
     <string name="ntf_capture">Unvollständige Erfassung in %1$s (Ablehnung nicht bestätigt)</string>
     <string name="ntf_paywall">Bezahlschranke in %1$s: nichts angetippt</string>
     <string name="ntf_impossible">Ablehnung in %1$s unmöglich</string>
+    <string name="ntf_no_choice">Keine Ablehnung angeboten in %1$s: nichts angetippt</string>
+    <string name="ntf_by_hand">Ablehnung von Hand nötig in %1$s</string>
     <string name="ntf_interrupted">Bearbeitung in %1$s unterbrochen</string>
     <string name="ntf_observed">Einwilligungsfenster in %1$s beobachtet</string>
     <string name="ntf_handed">Schließe es in %1$s selbst ab</string>
@@ -425,6 +427,9 @@
     <string name="diag_step2">Tippe auf „In 5 Sekunden erfassen“ und öffne dann die App auf ihrem Cookie-Fenster.</string>
     <string name="diag_step3">Oder ziehe in der App die Schnelleinstellungen herunter und tippe auf die Kachel „Bildschirm erfassen“.</string>
     <string name="diag_need_service">Schalte zuerst den Bedienungshilfen-Dienst ein.</string>
+    <string name="diag_forget">Bereits behandelte Fenster vergessen</string>
+    <string name="diag_forget_done">Fenster vergessen: sie werden erneut behandelt</string>
+    <string name="diag_forget_note">Um es sofort erneut zu versuchen: Nach einer Ablehnung oder einem Fehlschlag lässt CYRAVA dasselbe Fenster sonst einige Minuten in Ruhe.</string>
     <string name="diag_countdown">Erfassung in %1$d s… öffne die App</string>
     <string name="diag_capture_btn">In 5 Sekunden erfassen</string>
     <string name="diag_service_off">Der Bedienungshilfen-Dienst muss eingeschaltet sein (siehe Tab Start).</string>
