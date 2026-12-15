@@ -163,6 +163,24 @@ fun DiagnosticScreen(padding: PaddingValues, onBack: () -> Unit) {
                     enabled = settings != null,
                     onChange = { v -> scope.launch { app.settings.setAutoDiagnostic(v) } },
                 )
+                // Essais du 15/12 : refaire un essai sur une fenêtre déjà traitée sans redémarrer le téléphone.
+                TextButton(
+                    onClick = {
+                        val service = CyravaAccessibilityService.instance
+                        if (service == null) {
+                            Toast.makeText(context, res.getString(R.string.diag_need_service), Toast.LENGTH_LONG).show()
+                        } else {
+                            service.forgetHandledWindows()
+                            Toast.makeText(context, res.getString(R.string.diag_forget_done), Toast.LENGTH_SHORT).show()
+                        }
+                    },
+                    enabled = running,
+                ) { Text(stringResource(R.string.diag_forget)) }
+                Text(
+                    stringResource(R.string.diag_forget_note),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
 

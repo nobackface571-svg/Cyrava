@@ -288,9 +288,33 @@ class RefusalEngine(
      */
     private val shortCooldowns = HashMap<String, Pair<Long, Int>>()
 
+    /**
+     * Bouton « Oublier les fenêtres déjà traitées » du Centre de diagnostic (demande du 15/12) : efface les pauses
+     * posées après un refus (20 s) ou un échec (10 min), et les préférences notées inutilisables, pour refaire un essai
+     * tout de suite sans redémarrer le téléphone. La session en cours n'est pas touchée. Ne clique rien.
+     */
+    fun forgetHandledWindows() {
+        // Relecture CodeRabbit (PR 47, 2e passe) : la pause posée par un ARRÊT D'URGENCE est gardée (voir [abort]).
+        val now = clock()
+        val stops = cooldowns.filterKeys { it in stoppedApps }.filterValues { it.first > now }
+        cooldowns.clear()
+        cooldowns.putAll(stops)
+        shortCooldowns.clear()
+        unusablePreferences.clear()
+        unusablePreferenceApps.clear()
+    }
+
+    /**
+     * Applis dont la pause en cours vient d'un arrêt ([abort] : arrêt d'urgence, mise en pause, règles modifiées, erreur
+     * interne, service arrêté par Android) : « Oublier les fenêtres
+     * déjà traitées » ne l'efface pas. Retirée dès qu'une autre session de l'appli se termine (sa pause remplace celle-ci).
+     */
+    private val stoppedApps = HashSet<String>()
+
     /** Reprend les délais d'un ancien moteur (règles changées) : la fenêtre traitée n'est pas refaite. */
     fun adoptCooldowns(previous: RefusalEngine) {
         cooldowns.putAll(previous.cooldowns)
+        stoppedApps.addAll(previous.stoppedApps)
         shortCooldowns.putAll(previous.shortCooldowns)
         unusablePreferences.putAll(previous.unusablePreferences)
         unusablePreferenceApps.putAll(previous.unusablePreferenceApps)
@@ -425,7 +449,38 @@ class RefusalEngine(
         val outcome = (finish(s, a, success = false, reason = reason, diagnostic = false, interrupted = true) as Step.Done).outcome
         // Aucune nouvelle action sur cette appli pendant le délai de grâce, quelle que soit la page affichée.
         cooldowns[s.packageName] = (clock() + limits.failureCooldownMs) to setOf(ANY_WINDOW)
+        stoppedApps.add(s.packageName)
         return outcome
+    }
+
+    /**
+     * Plus aucun écran lisible pour la session en cours (essais du 15/12, jeu Military Overturn) : après la
+     * validation, la fenêtre a disparu puis l'appli n'a plus fourni d'écran (publicité, autre activité, appli
+     * quittée). Le service abandonnait la session sans rien écrire : aucun résultat dans l'historique. Renvoie le
+     * résultat de la session, ou null sans session.
+     *
+     * Toujours « fenêtre quittée avant la fin » (interrompue), jamais un refus. Relecture CodeRabbit (PR 47, 2e passe) :
+     * le parcours normal ne conclut au refus qu'après [GONE_CHECKS] + 1 relectures LISIBLES sans la fenêtre ; ici,
+     * la dernière est remplacée par des écrans illisibles, qui ne prouvent rien (une publicité peut couvrir la fenêtre).
+     * Un refus inscrit rendrait aussi l'empreinte « connue » pour le profil Prudent. Le résultat reste écrit dans
+     * l'historique, comme interruption. Ne clique rien.
+     */
+    fun windowLost(): Outcome? {
+        val s = session ?: return null
+        val a = lastAnalysis ?: run {
+            session = null
+            return null
+        }
+        // Relecture CodeRabbit (PR 47) : préférences VRAIMENT ouvertes (clic exécuté) sur une appli inconnue, fenêtre VUE
+        // disparue ensuite, puis écran illisible, sans aucune fermeture : même mémoire que dans le parcours normal (refus
+        // direct utilisé à la prochaine fenêtre de cette appli), sinon les préférences seraient rouvertes en boucle.
+        if (s.closingClicks == 0 && !s.closingAttempted && s.goneChecks > 0 && optionsReallyOpened(s) &&
+            s.platform == PLATFORM_UNKNOWN && !BrowserPolicy.isBrowser(s.packageName)
+        ) {
+            unusablePreferenceApps[s.packageName] = clock() + APP_PREFS_MEMORY_MS
+        }
+        val step = finish(s, a, success = false, reason = "fenêtre quittée avant la fin", diagnostic = false, interrupted = true)
+        return (step as Step.Done).outcome
     }
 
     /**
@@ -539,6 +594,9 @@ class RefusalEngine(
             }
             lastConsentRoot = screen.root
             if (s.truncatedDirectClick) {
+                // Relecture CodeRabbit (PR 47, 2e passe) : la fenêtre est de nouveau là ; les disparitions comptées avant
+                // ne valent plus (comme dans le parcours normal).
+                s.goneChecks = 0
                 // La fenêtre est toujours là après le clic : on laisse le temps à l'écran de réagir,
                 // puis on s'arrête sans rien tenter d'autre sur une fenêtre lue en partie.
                 if (a.fingerprint == s.lastFingerprint && s.waits < limits.maxWaits) {
@@ -550,9 +608,11 @@ class RefusalEngine(
             // Fenêtre trop grande pour être lue en entier (longues listes de fournisseurs) : seul un
             // refus DIRECT visible dans la partie lue est autorisé. Jamais d'options, d'interrupteurs
             // ni de validation sur une fenêtre incomplète ; le résultat restera « non vérifiable ».
-            if (s.actions == 0 && s.lastOp == null && !s.optionsOpened) {
+            // « Faire apparaître » juste avant (voir [revealBeforeClick]) : la même décision est reprise, le clic a lieu.
+            if (s.actions == 0 && (s.lastOp == null || s.lastOp == PendingOp.Reveal) && !s.optionsOpened) {
                 val noSiteRejectAll = didomiItemsOnly(s, a)
                 pick(s, a, ButtonKind.REFUSE) { !(noSiteRejectAll && isGlobalRefusal(it)) }?.let { b ->
+                    revealBeforeClick(s, a, b)?.let { return it }
                     s.method = RefusalMethod.DIRECT
                     s.truncatedDirectClick = true
                     return click(s, a, b, closing = true, "refus direct (capture incomplète) : « ${b.phrase} »")
@@ -587,6 +647,7 @@ class RefusalEngine(
                 }
                 if (master.selected == true) {
                     pick(s, a, ButtonKind.CONFIRM)?.let { b ->
+                        revealBeforeClick(s, a, b)?.let { return it }
                         s.method = s.method ?: RefusalMethod.OPTIONS
                         s.truncatedDirectClick = true
                         return click(s, a, b, closing = true, "validation (liste trop longue) : « ${b.phrase} »")
@@ -598,6 +659,7 @@ class RefusalEngine(
             // Le résultat restera « partiel » : les choix de cette liste n'ont pas été traités.
             if (s.visitedTabs.isNotEmpty() && !s.wentBack) {
                 pick(s, a, ButtonKind.BACK)?.let { b ->
+                    revealBeforeClick(s, a, b)?.let { return it }
                     s.wentBack = true
                     s.skippedNote = "liste des partenaires trop longue pour être lue en entier : non traitée"
                     s.newPage()
@@ -927,7 +989,7 @@ class RefusalEngine(
                 // Préférences tentées sur une plateforme inconnue (hors navigateur) et fenêtre perdue :
                 // ne plus mettre le « Tout refuser » de CETTE APPLI en attente des préférences (jusqu'au
                 // redémarrage du service) : le refus direct sera utilisé dès la prochaine fenêtre.
-                if (s.optionsOpened && s.platform == PLATFORM_UNKNOWN && !BrowserPolicy.isBrowser(s.packageName)) {
+                if (optionsReallyOpened(s) && s.platform == PLATFORM_UNKNOWN && !BrowserPolicy.isBrowser(s.packageName)) {
                     unusablePreferenceApps[s.packageName] = clock() + APP_PREFS_MEMORY_MS
                 }
                 finish(s, a, false, "la fenêtre s'est fermée sans validation", diagnostic = true, interrupted = true)
@@ -1036,9 +1098,11 @@ class RefusalEngine(
         // b. Ouverture des options (premier niveau uniquement).
         if (!s.optionsOpened && !closingOnly) {
             pick(s, a, ButtonKind.OPTIONS)?.let { b ->
+                revealBeforeClick(s, a, b)?.let { return it }
                 // Un « Refuser » touché avant sans fermer la fenêtre : la suite passe par les préférences.
                 s.directNote = null
                 s.optionsOpened = true
+                s.optionsKey = b.key
                 s.method = RefusalMethod.OPTIONS
                 s.newPage()
                 return click(s, a, b, closing = false, "options : « ${b.phrase} »")
@@ -1090,6 +1154,7 @@ class RefusalEngine(
                 (pick(s, a, ButtonKind.REFUSE) { it.isMaster && it.key !in s.doneKeys }
                     ?: pick(s, a, ButtonKind.REFUSE) { it.key !in s.doneKeys && inChoiceRow(a, it) })
                     ?.takeUnless { itemsOnly && isGlobalRefusal(it) }?.let { b ->
+                    revealBeforeClick(s, a, b)?.let { return it }
                     s.method = s.method ?: RefusalMethod.OPTIONS
                     s.refusalControlsActed = true
                     s.unreadableChoices++
@@ -1167,6 +1232,7 @@ class RefusalEngine(
             // c4. Onglets / pages fournisseurs et partenaires.
             if (canExplore && s.inSettings(a) && (!a.offscreenRefusal || completeRefusal)) {
                 pick(s, a, ButtonKind.VENDOR_TAB) { it.label !in s.visitedTabs }?.let { b ->
+                    revealBeforeClick(s, a, b)?.let { return it }
                     s.visitedTabs.add(b.label)
                     s.newPage()
                     return click(s, a, b, closing = false, "onglet : « ${b.phrase} »")
@@ -1384,6 +1450,7 @@ class RefusalEngine(
         // Sous-page sans bouton de validation : revenir en arrière une fois.
         if (s.visitedTabs.isNotEmpty() && !s.wentBack) {
             pick(s, a, ButtonKind.BACK)?.let { b ->
+                revealBeforeClick(s, a, b)?.let { return it }
                 s.wentBack = true
                 s.newPage()
                 return click(s, a, b, closing = false, "retour : « ${b.phrase} »")
@@ -1393,9 +1460,11 @@ class RefusalEngine(
         // Dernier recours : options non encore ouvertes.
         if (!closingOnly) {
             pick(s, a, ButtonKind.OPTIONS)?.let { b ->
+                revealBeforeClick(s, a, b)?.let { return it }
                 // Un « Refuser » touché avant sans fermer la fenêtre : la suite passe par les préférences.
                 s.directNote = null
                 s.optionsOpened = true
+                s.optionsKey = b.key
                 s.method = RefusalMethod.OPTIONS
                 s.newPage()
                 return click(s, a, b, closing = false, "options : « ${b.phrase} »")
@@ -1523,6 +1592,7 @@ class RefusalEngine(
             }
             return act(s, a, listOf(Op.ShowOnScreen(next.labelNode, next.label)), PendingOp.Reveal, "aller à la catégorie", countsAsAction = false)
         }
+        revealBeforeClick(s, a, next)?.let { return it }
         s.visitedCategories.add(next.label)
         s.lastCategory = next.label
         s.categoryWaited = false
@@ -1754,9 +1824,30 @@ class RefusalEngine(
         if (s.platform == PLATFORM_DIDOMI || a.platform == PLATFORM_DIDOMI) return null
         if (s.visitedTabs.isNotEmpty()) return null
         val back = pick(s, a, ButtonKind.BACK) ?: return null
+        revealBeforeClick(s, a, back)?.let { return it }
         s.leftPreferences = true
         s.newPage()
         return click(s, a, back, closing = false, "retour au premier écran (préférences inutilisables) : « ${back.phrase} »")
+    }
+
+    /**
+     * Élément d'une page web sans surface, ou à cheval sur le BAS de la zone de la page : son haut est dans la page,
+     * son bas dessous (sous la barre du navigateur). Voir [click]. Limité aux pages web (WebView, navigateur ou contenu
+     * web) : les applis natives annoncent souvent des zones plus petites que leur contenu, sans que ce contenu soit
+     * caché. Seulement la position : rien n'est cliqué.
+     */
+    private fun partlyOffscreen(n: UiNode, packageName: String): Boolean {
+        // 1. Page annoncée comme WebView (Chrome, Opera, Brave, Edge, jeux à fenêtre web…).
+        // 2. Sinon (demande du 15/12 : ne pas dépendre du seul nom « WebView »), dans un navigateur ou pour un élément
+        //    de contenu web (rôle web publié) : la zone défilante la plus large qui le contient, c'est-à-dire la page
+        //    (Firefox/GeckoView ou un navigateur qui nomme sa page autrement).
+        val page = n.ancestors().firstOrNull { it.className.contains("WebView", ignoreCase = true) && !it.bounds.isEmpty }
+            ?: n.takeIf { BrowserPolicy.isBrowser(packageName) || it.webRole != null || it.ancestors().any { p -> p.webRole != null } }
+                ?.ancestors()?.filter { it.isScrollable && !it.bounds.isEmpty }?.lastOrNull()
+            ?: return false
+        val b = n.bounds
+        if (b.isEmpty) return true
+        return b.top < page.bounds.bottom && b.bottom > page.bounds.bottom
     }
 
     /** Premier bouton utilisable de cette catégorie (visible en priorité), hors boutons déjà traités. */
@@ -1790,7 +1881,34 @@ class RefusalEngine(
         return Step.Wait(0)
     }
 
+    /**
+     * Relecture CodeRabbit (PR 47, 2e passe) : « options ouvertes » est noté AVANT le clic, et n'est pas remis à faux si
+     * Android ne l'exécute pas. Preuve d'ouverture : le clic sur ce bouton a été exécuté et suivi d'une relecture.
+     */
+    private fun optionsReallyOpened(s: Session): Boolean =
+        s.optionsOpened && s.optionsKey?.let { it in s.doneKeys } == true
+
+    /**
+     * « Faire apparaître » un bouton de page web sans surface ou à cheval sur le bas de la page (voir [click]), une seule
+     * fois par bouton. Relecture CodeRabbit (PR 47) : les appelants qui notent un état AVANT le clic (onglet visité,
+     * retour fait, options ouvertes, catégorie vue, refus direct sur capture incomplète…) appellent ceci AVANT de noter
+     * cet état ; sinon, au tour suivant, l'élément passait pour déjà traité et le clic n'avait jamais lieu.
+     * Ne clique rien. Null : pas besoin (ou déjà fait), le clic peut avoir lieu.
+     */
+    private fun revealBeforeClick(s: Session, a: ScreenAnalysis, b: ButtonCandidate): Step? {
+        if (b.target == null || !partlyOffscreen(b.labelNode, s.packageName) || !s.revealedBeforeClick.add(b.key)) return null
+        return act(s, a, listOf(Op.ShowOnScreen(b.labelNode, b.label)), PendingOp.Reveal, "amener le bouton à l'écran", countsAsAction = false)
+    }
+
     private fun click(s: Session, a: ScreenAnalysis, b: ButtonCandidate, closing: Boolean, description: String): Step {
+        // Essais du 15/12 (Opera, fenêtre Google « Avant d'accéder à Google ») : « Tout refuser » est annoncé visible
+        // et cliquable, mais collé au bas de la page, hauteur nulle ou en partie sous la barre du navigateur (il est
+        // plus bas, hors de l'écran). Opera ignore l'action d'accessibilité sur un tel bouton : la fenêtre ne bougeait
+        // pas et CYRAVA concluait « Refus impossible ». Valable pour tout bouton de toute page web (navigateur ou jeu) : un
+        // bouton sans surface, ou à cheval sur le bas de la page, est d'abord amené à l'écran (« faire
+        // apparaître », jamais un clic), une seule fois ; l'étape suivante relit l'écran et reprend la même décision
+        // avec les contrôles habituels. S'il reste dehors (pied de fenêtre fixe), il est cliqué comme avant.
+        revealBeforeClick(s, a, b)?.let { return it }
         // Mode prudent : une fenêtre ne se ferme (validation, refus) que sur une lecture COMPLÈTE de
         // l'écran. Sur une lecture partielle, on relit tout d'abord ; la même décision sera reprise.
         if (closing) deferClosingOnPartial(s)?.let { return it }
@@ -1963,6 +2081,7 @@ class RefusalEngine(
         handedOver: Boolean = false,
     ): Step {
         session = null
+        stoppedApps.remove(s.packageName)
         val pause = if (success) limits.cooldownMs else limits.failureCooldownMs
         // Après une session terminée, le site peut réafficher une page avec une empreinte différente.
         // Le délai terminal s'applique donc à toute fenêtre de cette appli, pas seulement à la bannière initiale.
@@ -2170,6 +2289,8 @@ class RefusalEngine(
         var actions = 0
         var method: RefusalMethod? = null
         var optionsOpened = false
+        /** Bouton qui a ouvert les options (voir [optionsReallyOpened]). */
+        var optionsKey: String? = null
         var closingClicks = 0
         var lastOp: PendingOp? = null
         var lastFingerprint = 0
@@ -2299,6 +2420,8 @@ class RefusalEngine(
 
         /** « Tout refuser » déjà amené à l'écran d'un coup après un défilement impossible (une fois). */
         var refusalRevealed = false
+        /** Boutons sans surface à l'écran déjà amenés à l'écran une fois avant leur clic (voir [click]). */
+        val revealedBeforeClick = HashSet<String>()
 
         /** Onglets de catégories (OneTrust) : ouverts ou affichés, amenés à l'écran, sautés, dernier ouvert. */
         val visitedCategories = HashSet<String>()

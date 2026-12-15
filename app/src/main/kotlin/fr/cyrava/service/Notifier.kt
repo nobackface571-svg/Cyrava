@@ -16,6 +16,7 @@ import fr.cyrava.MainActivity
 import fr.cyrava.R
 import fr.cyrava.ui.summaryText
 import fr.cyrava.core.OutcomeStatus
+import fr.cyrava.core.ReasonCatalog
 import fr.cyrava.data.LogEntry
 import fr.cyrava.data.NotifyLevel
 
@@ -74,10 +75,17 @@ object Notifier {
             OutcomeStatus.PARTIAL -> res.getString(R.string.ntf_partial, app) to true
             OutcomeStatus.INCOMPLETE_CAPTURE -> res.getString(R.string.ntf_capture, app) to true
             // Audit M5 : un mur payant est un choix du site, pas un échec de CYRAVA.
-            OutcomeStatus.IMPOSSIBLE -> if (fr.cyrava.core.ConsentOrPay.isPaywall(entry.reason)) {
-                res.getString(R.string.ntf_paywall, app) to false
-            } else {
-                res.getString(R.string.ntf_impossible, app) to true
+            OutcomeStatus.IMPOSSIBLE -> when {
+                fr.cyrava.core.ConsentOrPay.isPaywall(entry.reason) -> res.getString(R.string.ntf_paywall, app) to false
+                // Essais du 15/12 : fenêtre qui ne propose AUCUN refus (seulement « J'ai compris », « OK »…). CYRAVA a
+                // eu raison de ne rien cliquer ; ce n'est pas un échec de CYRAVA : notification calme, pas une alerte.
+                // Relecture CodeRabbit (PR 47) : seulement si rien n'a été fait (sinon « rien cliqué » serait faux).
+                ReasonCatalog.nothingDoneNoRefusal(entry.reason, entry.actionExecutions, entry.togglesOff) ->
+                    res.getString(R.string.ntf_no_choice, app) to false
+                // Fenêtre où le refus se fait en désactivant soi-même une option dont l'état n'est pas lisible (jeux) :
+                // dire qu'il reste un geste à faire, plutôt que « refus impossible ».
+                ReasonCatalog.parse(entry.reason)?.id == "opt_out_by_hand" -> res.getString(R.string.ntf_by_hand, app) to true
+                else -> res.getString(R.string.ntf_impossible, app) to true
             }
             OutcomeStatus.INTERRUPTED -> res.getString(R.string.ntf_interrupted, app) to true
             OutcomeStatus.OBSERVED -> res.getString(R.string.ntf_observed, app) to entry.interfaceChanged
