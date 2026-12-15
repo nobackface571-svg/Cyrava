@@ -153,15 +153,17 @@ class Essais15DecTest {
         val app = Bandeau()
         val clock = FakeClock()
         val engine = RefusalEngine(rules) { clock.now }
-        var sawGone = false
+        // Relecture CodeRabbit (PR 47) : la disparition doit être vue autant de fois qu'en temps normal (GONE_CHECKS = 3)
+        // avant que l'écran devienne illisible ; une seule ne suffit plus (voir Relecture47Test).
+        var gone = 0
         repeat(50) {
-            if (sawGone) return@repeat
+            if (gone >= 3) return@repeat
             when (val step = engine.next(Screen(app.packageName, app.render()))) {
                 is Step.Act -> step.ops.forEach(app::perform)
                 is Step.Wait -> {
                     clock.advance(step.delayMs)
-                    // Première relecture après le refus : fenêtre disparue. Ensuite, plus aucun écran lisible.
-                    if (!app.open) sawGone = true
+                    // Relectures après le refus : fenêtre disparue. Ensuite, plus aucun écran lisible.
+                    if (!app.open) gone++
                 }
                 is Step.Done -> throw AssertionError("fin inattendue avant la perte de l'écran : ${step.outcome}")
                 Step.Idle -> throw AssertionError("aucune session")

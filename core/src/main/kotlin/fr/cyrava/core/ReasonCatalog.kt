@@ -135,4 +135,13 @@ object ReasonCatalog {
         }
         return null
     }
+
+    /**
+     * Notification calme « aucun refus proposé : rien cliqué » (essais du 15/12) : seulement si le motif est
+     * « aucune option de refus » ET que CYRAVA n'a vraiment rien fait sur la fenêtre (aucun geste exécuté par Android,
+     * aucun interrupteur désactivé). Relecture CodeRabbit (PR 47) : un interrupteur peut avoir été désactivé avant que
+     * seul « Tout accepter » reste ; dire « rien cliqué » serait faux. Dans ce cas : l'ancienne alerte « refus impossible ».
+     */
+    fun nothingDoneNoRefusal(reason: String?, actionExecutions: Int, togglesOff: Int): Boolean =
+        parse(reason)?.id == "accept_only" && actionExecutions == 0 && togglesOff == 0
 }

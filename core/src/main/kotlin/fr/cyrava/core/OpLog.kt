@@ -24,9 +24,29 @@ object OpLog {
     }
 
     private fun place(n: UiNode): String =
-        "${n.className.substringAfterLast('.')} ${bounds(n.bounds)}" +
+        "${kind(n.className)} ${bounds(n.bounds)}" +
             (if (n.bounds.isEmpty) " (taille nulle)" else "") +
             ", visible=${yesNo(n.isVisibleToUser)}, actif=${yesNo(n.isEnabled)}"
+
+    /**
+     * Type de cible parmi une liste FIXE, écrite par CYRAVA. Relecture CodeRabbit (PR 47) : le nom de classe est
+     * fourni par l'appli surveillée (elle peut y mettre n'importe quel texte) ; il n'est jamais recopié dans le journal.
+     */
+    internal fun kind(className: String): String {
+        val c = className.substringAfterLast('.').lowercase()
+        return when {
+            "webview" in c -> "page web"
+            "switch" in c || "toggle" in c -> "interrupteur"
+            "checkbox" in c || "checkedtextview" in c -> "case"
+            "radiobutton" in c -> "choix radio"
+            "imagebutton" in c -> "bouton image"
+            "button" in c -> "bouton"
+            "textview" in c || "edittext" in c -> "texte"
+            "image" in c -> "image"
+            c == "view" || c == "viewgroup" || "layout" in c -> "zone"
+            else -> "autre"
+        }
+    }
 
     private fun bounds(b: Bounds): String = "[${b.left},${b.top}][${b.right},${b.bottom}]"
 

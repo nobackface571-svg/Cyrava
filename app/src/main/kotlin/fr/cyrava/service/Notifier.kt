@@ -79,7 +79,9 @@ object Notifier {
                 fr.cyrava.core.ConsentOrPay.isPaywall(entry.reason) -> res.getString(R.string.ntf_paywall, app) to false
                 // Essais du 15/12 : fenêtre qui ne propose AUCUN refus (seulement « J'ai compris », « OK »…). CYRAVA a
                 // eu raison de ne rien cliquer ; ce n'est pas un échec de CYRAVA : notification calme, pas une alerte.
-                ReasonCatalog.parse(entry.reason)?.id == "accept_only" -> res.getString(R.string.ntf_no_choice, app) to false
+                // Relecture CodeRabbit (PR 47) : seulement si rien n'a été fait (sinon « rien cliqué » serait faux).
+                ReasonCatalog.nothingDoneNoRefusal(entry.reason, entry.actionExecutions, entry.togglesOff) ->
+                    res.getString(R.string.ntf_no_choice, app) to false
                 // Fenêtre où le refus se fait en désactivant soi-même une option dont l'état n'est pas lisible (jeux) :
                 // dire qu'il reste un geste à faire, plutôt que « refus impossible ».
                 ReasonCatalog.parse(entry.reason)?.id == "opt_out_by_hand" -> res.getString(R.string.ntf_by_hand, app) to true
