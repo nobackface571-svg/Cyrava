@@ -313,7 +313,7 @@ class CyravaAccessibilityService : AccessibilityService() {
                     if (!engine.isActive || ++missing > 3) {
                         // Essais du 15/12 (Military Overturn) : session en cours et plus aucun écran lisible (publicité,
                         // autre activité, appli quittée). Avant, la session était effacée sans rien écrire : aucun
-                        // résultat dans l'historique. Le moteur conclut maintenant comme d'habitude (voir windowLost).
+                        // résultat dans l'historique. Le moteur écrit maintenant une interruption, jamais un refus (voir windowLost).
                         val lost = engine.windowLost()
                         engine.reset()
                         if (lost != null) onOutcome(lost, timing.summary())

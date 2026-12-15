@@ -294,15 +294,27 @@ class RefusalEngine(
      * tout de suite sans redémarrer le téléphone. La session en cours n'est pas touchée. Ne clique rien.
      */
     fun forgetHandledWindows() {
+        // Relecture CodeRabbit (PR 47, 2e passe) : la pause posée par un ARRÊT D'URGENCE est gardée (voir [abort]).
+        val now = clock()
+        val stops = cooldowns.filterKeys { it in stoppedApps }.filterValues { it.first > now }
         cooldowns.clear()
+        cooldowns.putAll(stops)
         shortCooldowns.clear()
         unusablePreferences.clear()
         unusablePreferenceApps.clear()
     }
 
+    /**
+     * Applis dont la pause en cours vient d'un arrêt ([abort] : arrêt d'urgence, mise en pause, règles modifiées, erreur
+     * interne, service arrêté par Android) : « Oublier les fenêtres
+     * déjà traitées » ne l'efface pas. Retirée dès qu'une autre session de l'appli se termine (sa pause remplace celle-ci).
+     */
+    private val stoppedApps = HashSet<String>()
+
     /** Reprend les délais d'un ancien moteur (règles changées) : la fenêtre traitée n'est pas refaite. */
     fun adoptCooldowns(previous: RefusalEngine) {
         cooldowns.putAll(previous.cooldowns)
+        stoppedApps.addAll(previous.stoppedApps)
         shortCooldowns.putAll(previous.shortCooldowns)
         unusablePreferences.putAll(previous.unusablePreferences)
         unusablePreferenceApps.putAll(previous.unusablePreferenceApps)
@@ -437,6 +449,7 @@ class RefusalEngine(
         val outcome = (finish(s, a, success = false, reason = reason, diagnostic = false, interrupted = true) as Step.Done).outcome
         // Aucune nouvelle action sur cette appli pendant le délai de grâce, quelle que soit la page affichée.
         cooldowns[s.packageName] = (clock() + limits.failureCooldownMs) to setOf(ANY_WINDOW)
+        stoppedApps.add(s.packageName)
         return outcome
     }
 
@@ -446,11 +459,11 @@ class RefusalEngine(
      * quittée). Le service abandonnait la session sans rien écrire : aucun résultat dans l'historique. Renvoie le
      * résultat de la session, ou null sans session.
      *
-     * Succès seulement si la fenêtre a été vue disparue APRÈS une fermeture réellement exécutée (refus ou
-     * validation), autant de fois qu'à la fin normale de la vérification de disparition ([GONE_CHECKS]) ; sinon
-     * « fenêtre quittée avant la fin » (interrompue). Relecture CodeRabbit (PR 47) : une seule disparition vue, puis des
-     * écrans illisibles, ne suffit pas : un écran illisible ne prouve pas que la fenêtre est partie, et un refus inscrit
-     * rend l'empreinte « connue » pour le profil Prudent. Ne clique rien.
+     * Toujours « fenêtre quittée avant la fin » (interrompue), jamais un refus. Relecture CodeRabbit (PR 47, 2e passe) :
+     * le parcours normal ne conclut au refus qu'après [GONE_CHECKS] + 1 relectures LISIBLES sans la fenêtre ; ici,
+     * la dernière est remplacée par des écrans illisibles, qui ne prouvent rien (une publicité peut couvrir la fenêtre).
+     * Un refus inscrit rendrait aussi l'empreinte « connue » pour le profil Prudent. Le résultat reste écrit dans
+     * l'historique, comme interruption. Ne clique rien.
      */
     fun windowLost(): Outcome? {
         val s = session ?: return null
@@ -458,26 +471,15 @@ class RefusalEngine(
             session = null
             return null
         }
-        // Parcours normal : le clic de fermeture a été compté (closingClicks) à la relecture suivante.
-        val closedNormally = s.closingClicks > 0 && s.lastOp == null && !s.buttonNotExecuted
-        // Capture incomplète (relecture CodeRabbit, PR 47) : ce parcours ne compte pas closingClicks ; le clic de
-        // fermeture reste en attente. Il compte s'il a été EXÉCUTÉ par Android (jamais un simple « faire apparaître »).
-        val closedOnTruncated = s.truncatedDirectClick && (s.lastOp as? PendingOp.Button)?.closing == true &&
-            !s.buttonNotExecuted
-        val goneAfterClosing = (closedNormally || closedOnTruncated) && s.goneChecks >= GONE_CHECKS
-        val step = if (goneAfterClosing) {
-            finish(s, a, true, null)
-        } else {
-            // Relecture CodeRabbit (PR 47) : préférences ouvertes sur une appli inconnue, fenêtre VUE disparue ensuite,
-            // puis écran illisible, sans aucune fermeture exécutée : même mémoire que dans le parcours normal (refus
-            // direct utilisé à la prochaine fenêtre de cette appli), sinon les préférences seraient rouvertes en boucle.
-            if (s.closingClicks == 0 && !s.closingAttempted && s.goneChecks > 0 && !s.buttonNotExecuted &&
-                s.optionsOpened && s.platform == PLATFORM_UNKNOWN && !BrowserPolicy.isBrowser(s.packageName)
-            ) {
-                unusablePreferenceApps[s.packageName] = clock() + APP_PREFS_MEMORY_MS
-            }
-            finish(s, a, success = false, reason = "fenêtre quittée avant la fin", diagnostic = false, interrupted = true)
+        // Relecture CodeRabbit (PR 47) : préférences VRAIMENT ouvertes (clic exécuté) sur une appli inconnue, fenêtre VUE
+        // disparue ensuite, puis écran illisible, sans aucune fermeture : même mémoire que dans le parcours normal (refus
+        // direct utilisé à la prochaine fenêtre de cette appli), sinon les préférences seraient rouvertes en boucle.
+        if (s.closingClicks == 0 && !s.closingAttempted && s.goneChecks > 0 && optionsReallyOpened(s) &&
+            s.platform == PLATFORM_UNKNOWN && !BrowserPolicy.isBrowser(s.packageName)
+        ) {
+            unusablePreferenceApps[s.packageName] = clock() + APP_PREFS_MEMORY_MS
         }
+        val step = finish(s, a, success = false, reason = "fenêtre quittée avant la fin", diagnostic = false, interrupted = true)
         return (step as Step.Done).outcome
     }
 
@@ -592,6 +594,9 @@ class RefusalEngine(
             }
             lastConsentRoot = screen.root
             if (s.truncatedDirectClick) {
+                // Relecture CodeRabbit (PR 47, 2e passe) : la fenêtre est de nouveau là ; les disparitions comptées avant
+                // ne valent plus (comme dans le parcours normal).
+                s.goneChecks = 0
                 // La fenêtre est toujours là après le clic : on laisse le temps à l'écran de réagir,
                 // puis on s'arrête sans rien tenter d'autre sur une fenêtre lue en partie.
                 if (a.fingerprint == s.lastFingerprint && s.waits < limits.maxWaits) {
@@ -984,7 +989,7 @@ class RefusalEngine(
                 // Préférences tentées sur une plateforme inconnue (hors navigateur) et fenêtre perdue :
                 // ne plus mettre le « Tout refuser » de CETTE APPLI en attente des préférences (jusqu'au
                 // redémarrage du service) : le refus direct sera utilisé dès la prochaine fenêtre.
-                if (s.optionsOpened && s.platform == PLATFORM_UNKNOWN && !BrowserPolicy.isBrowser(s.packageName)) {
+                if (optionsReallyOpened(s) && s.platform == PLATFORM_UNKNOWN && !BrowserPolicy.isBrowser(s.packageName)) {
                     unusablePreferenceApps[s.packageName] = clock() + APP_PREFS_MEMORY_MS
                 }
                 finish(s, a, false, "la fenêtre s'est fermée sans validation", diagnostic = true, interrupted = true)
@@ -1097,6 +1102,7 @@ class RefusalEngine(
                 // Un « Refuser » touché avant sans fermer la fenêtre : la suite passe par les préférences.
                 s.directNote = null
                 s.optionsOpened = true
+                s.optionsKey = b.key
                 s.method = RefusalMethod.OPTIONS
                 s.newPage()
                 return click(s, a, b, closing = false, "options : « ${b.phrase} »")
@@ -1458,6 +1464,7 @@ class RefusalEngine(
                 // Un « Refuser » touché avant sans fermer la fenêtre : la suite passe par les préférences.
                 s.directNote = null
                 s.optionsOpened = true
+                s.optionsKey = b.key
                 s.method = RefusalMethod.OPTIONS
                 s.newPage()
                 return click(s, a, b, closing = false, "options : « ${b.phrase} »")
@@ -1875,6 +1882,13 @@ class RefusalEngine(
     }
 
     /**
+     * Relecture CodeRabbit (PR 47, 2e passe) : « options ouvertes » est noté AVANT le clic, et n'est pas remis à faux si
+     * Android ne l'exécute pas. Preuve d'ouverture : le clic sur ce bouton a été exécuté et suivi d'une relecture.
+     */
+    private fun optionsReallyOpened(s: Session): Boolean =
+        s.optionsOpened && s.optionsKey?.let { it in s.doneKeys } == true
+
+    /**
      * « Faire apparaître » un bouton de page web sans surface ou à cheval sur le bas de la page (voir [click]), une seule
      * fois par bouton. Relecture CodeRabbit (PR 47) : les appelants qui notent un état AVANT le clic (onglet visité,
      * retour fait, options ouvertes, catégorie vue, refus direct sur capture incomplète…) appellent ceci AVANT de noter
@@ -2067,6 +2081,7 @@ class RefusalEngine(
         handedOver: Boolean = false,
     ): Step {
         session = null
+        stoppedApps.remove(s.packageName)
         val pause = if (success) limits.cooldownMs else limits.failureCooldownMs
         // Après une session terminée, le site peut réafficher une page avec une empreinte différente.
         // Le délai terminal s'applique donc à toute fenêtre de cette appli, pas seulement à la bannière initiale.
@@ -2274,6 +2289,8 @@ class RefusalEngine(
         var actions = 0
         var method: RefusalMethod? = null
         var optionsOpened = false
+        /** Bouton qui a ouvert les options (voir [optionsReallyOpened]). */
+        var optionsKey: String? = null
         var closingClicks = 0
         var lastOp: PendingOp? = null
         var lastFingerprint = 0

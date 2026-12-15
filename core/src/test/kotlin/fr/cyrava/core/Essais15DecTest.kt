@@ -149,7 +149,7 @@ class Essais15DecTest {
         }
     }
 
-    @Test fun `fenetre fermee apres le refus puis ecran illisible - resultat ecrit dans l'historique`() {
+    @Test fun `fenetre fermee apres le refus puis ecran illisible - interruption ecrite dans l'historique`() {
         val app = Bandeau()
         val clock = FakeClock()
         val engine = RefusalEngine(rules) { clock.now }
@@ -174,7 +174,9 @@ class Essais15DecTest {
         assertTrue(engine.isActive)
         val outcome = engine.windowLost()
         assertNotNull("un résultat doit être produit", outcome)
-        assertTrue("refus attendu, obtenu : ${outcome!!.status} / ${outcome.reason}", outcome.status.isRefusal)
+        // Relecture CodeRabbit (PR 47, 2e passe) : écrit dans l'historique, mais comme interruption, jamais comme refus
+        // (le parcours normal exige une relecture LISIBLE de plus ; un écran illisible ne prouve rien).
+        assertEquals("interruption attendue : ${outcome!!.status} / ${outcome.reason}", OutcomeStatus.INTERRUPTED, outcome.status)
         assertFalse("la session est terminée", engine.isActive)
     }
 

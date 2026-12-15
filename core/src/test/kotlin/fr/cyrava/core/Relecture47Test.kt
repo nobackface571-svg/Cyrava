@@ -169,7 +169,7 @@ class Relecture47Test {
         assertEquals(OutcomeStatus.INTERRUPTED, o.status)
     }
 
-    @Test fun `capture incomplete - refus clique, disparition vue jusqu'au bout, puis ecran illisible - refus inscrit`() {
+    @Test fun `capture incomplete - refus clique, disparition vue 3 fois, puis ecran illisible - interruption, jamais un refus`() {
         val app = Bandeau()
         val clock = FakeClock()
         val engine = RefusalEngine(rules) { clock.now }
@@ -177,10 +177,30 @@ class Relecture47Test {
         assertFalse(app.open)
         val o = engine.windowLost()
         assertNotNull(o)
-        assertTrue("refus attendu, obtenu : ${o!!.status} / ${o.reason}", o.status.isRefusal)
-        // Refus direct puis fermeture : jamais « vérifié ».
-        assertEquals(OutcomeStatus.UNVERIFIED, o.status)
+        // 2e passe CodeRabbit : le parcours normal exige une 4e relecture LISIBLE sans la fenêtre ; ici il n'y en a pas.
+        assertEquals("${o!!.status} / ${o.reason}", OutcomeStatus.INTERRUPTED, o.status)
         assertFalse(app.accepted)
+    }
+
+    @Test fun `capture incomplete - fenetre revenue apres des disparitions - les anciennes ne comptent plus`() {
+        val app = Bandeau()
+        val clock = FakeClock()
+        val engine = RefusalEngine(rules) { clock.now }
+        untilGone(app, engine, clock, goneSeen = 2, truncated = true)
+        // La fenêtre revient (même empreinte qu'au clic) : simple attente.
+        app.open = true
+        val back = engine.next(Screen(app.packageName, app.render(), isTruncated = true))
+        assertTrue("attente attendue : $back", back is Step.Wait)
+        clock.advance((back as Step.Wait).delayMs)
+        // Puis elle disparaît encore : il faut de nouveau 3 relectures sans elle, puis une 4e, avant de conclure.
+        app.open = false
+        repeat(3) { i ->
+            val st = engine.next(Screen(app.packageName, app.render(), isTruncated = true))
+            assertTrue("relecture ${i + 1} après le retour : attente attendue, obtenu $st", st is Step.Wait)
+            clock.advance((st as Step.Wait).delayMs)
+        }
+        val done = engine.next(Screen(app.packageName, app.render(), isTruncated = true))
+        assertTrue("$done", done is Step.Done)
     }
 
     @Test fun `capture incomplete - une seule disparition vue - interrompue`() {
@@ -235,6 +255,48 @@ class Relecture47Test {
         assertFalse(app.accepted)
     }
 
+    @Test fun `clic sur Parametrer NON execute par Android - appli jamais memorisee comme inutilisable`() {
+        val app = NoticeApp()
+        val clock = FakeClock()
+        val engine = RefusalEngine(rules) { clock.now }.apply { completeRefusal = true }
+        val first = engine.next(Screen(app.packageName, app.render()))
+        assertTrue("$first", first is Step.Act && first.description.startsWith("options"))
+        // Android n'exécute pas le clic ; la fenêtre disparaît pour une autre raison.
+        engine.recordExecution(ActionExecutionStats(requested = 1, executed = 0))
+        app.open = false
+        var gone = 0
+        for (i in 0 until 20) {
+            if (gone >= 1) break
+            when (val step = engine.next(Screen(app.packageName, app.render()))) {
+                is Step.Wait -> { clock.advance(step.delayMs); gone++ }
+                else -> throw AssertionError("étape inattendue : $step")
+            }
+        }
+        assertEquals(OutcomeStatus.INTERRUPTED, engine.windowLost()!!.status)
+        // Aucune mémoire « préférences inutilisables » (gardée 30 min) : à la fenêtre suivante, après la pause d'échec
+        // (10 min), les préférences sont de nouveau tentées, pas le refus direct.
+        clock.advance(11 * 60_000L)
+        app.open = true
+        val next = engine.next(Screen(app.packageName, app.render()))
+        assertTrue("options attendues, obtenu : $next", next is Step.Act && next.description.startsWith("options"))
+    }
+
+    // --- 3 bis. « Oublier les fenêtres » ne lève pas la pause d'un arrêt d'urgence ---------------------------------
+
+    @Test fun `oublier les fenetres - la pause d'un arret d'urgence est gardee`() {
+        val app = Bandeau()
+        val clock = FakeClock()
+        val engine = RefusalEngine(rules) { clock.now }
+        val first = engine.next(Screen(app.packageName, app.render()))
+        assertTrue("$first", first is Step.Act)
+        assertNotNull(engine.abort("arrêt d'urgence demandé"))
+        engine.forgetHandledWindows()
+        assertEquals("pause d'arrêt gardée", Step.Idle, engine.next(Screen(app.packageName, app.render())))
+        // Une fois la pause écoulée, la fenêtre est de nouveau traitée.
+        clock.advance(11 * 60_000L)
+        assertTrue(engine.next(Screen(app.packageName, app.render())) is Step.Act)
+    }
+
     // --- 4. Notification « rien cliqué » seulement si rien n'a été fait ---------------------------------------------
 
     @Test fun `notification rien clique - seulement sans aucun geste ni interrupteur desactive`() {
@@ -258,5 +320,18 @@ class Relecture47Test {
         assertEquals("bouton", OpLog.kind("android.widget.Button"))
         assertEquals("page web", OpLog.kind("android.webkit.WebView"))
         assertEquals("interrupteur", OpLog.kind("android.widget.Switch"))
+        assertEquals("interrupteur", OpLog.kind("android.widget.ToggleButton"))
+        assertEquals("case", OpLog.kind("android.widget.CheckBox"))
+        assertEquals("case", OpLog.kind("android.widget.CheckedTextView"))
+        assertEquals("choix radio", OpLog.kind("android.widget.RadioButton"))
+        assertEquals("bouton image", OpLog.kind("android.widget.ImageButton"))
+        assertEquals("texte", OpLog.kind("android.widget.TextView"))
+        assertEquals("texte", OpLog.kind("android.widget.EditText"))
+        assertEquals("image", OpLog.kind("android.widget.ImageView"))
+        assertEquals("zone", OpLog.kind("android.view.View"))
+        assertEquals("zone", OpLog.kind("android.view.ViewGroup"))
+        assertEquals("zone", OpLog.kind("android.widget.LinearLayout"))
+        assertEquals("autre", OpLog.kind("android.widget.Spinner"))
+        assertEquals("autre", OpLog.kind(""))
     }
 }
