@@ -575,7 +575,12 @@
       "acquist",
       "panier",
       "akcept",
-      "zgod"
+      "zgod",
+      "kabul",
+      "onayla",
+      "prijm",
+      "souhlas",
+      "povol"
     ],
     "words": [
       "consent",
@@ -598,7 +603,9 @@
       "essai gratuit",
       "einwilligen",
       "willige",
-      "consenti"
+      "consenti",
+      "izin ver",
+      "izin verin"
     ]
   },
   "toggles": {
