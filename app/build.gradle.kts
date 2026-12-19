@@ -23,7 +23,7 @@ val ciVersionName = providers.environmentVariable("VERSION_NAME").orNull ?: "$ba
 //   variables (compilation locale, émulateur GitHub), la clé « debug » générée par Android sur la
 //   machine est utilisée. Une clé de test ne prouve pas qui a compilé l'APK ; la version porte
 //   toujours un suffixe (« 1.1.0-dev.42 », « 1.1.0-local »).
-// - PUBLICATION (numéro de version « x.y.z » ou CYRAVA_PUBLICATION=true) : la clé personnelle
+// - PUBLICATION (numéro de version court « x.y » ou « x.y.z », ou CYRAVA_PUBLICATION=true) : la clé personnelle
 //   est OBLIGATOIRE et complète, sinon la compilation échoue. Jamais de Release signée avec la clé
 //   de test, jamais de repli silencieux d'une clé vers l'autre.
 val releaseKeystorePath = providers.environmentVariable("RELEASE_KEYSTORE_PATH").orNull
@@ -56,7 +56,8 @@ fun certificateSha256(keystore: File, password: String, alias: String): String? 
 }
 
 val isPublication = providers.environmentVariable("CYRAVA_PUBLICATION").orNull == "true" ||
-    Regex("""\d+\.\d+\.\d+""").matches(ciVersionName)
+    // Numéros courts depuis le 13/12 (1.2, 1.3…) ; 1.2.1 reste accepté pour une correction (audit du 19/12).
+    Regex("""\d+\.\d+(\.\d+)?""").matches(ciVersionName)
 val missingReleaseSettings = listOfNotNull(
     "RELEASE_KEYSTORE_PATH (fichier de clé)".takeIf { releaseKeystorePath.isNullOrBlank() || !file(releaseKeystorePath).isFile },
     "RELEASE_KEYSTORE_PASSWORD".takeIf { releaseStorePassword.isNullOrBlank() },
@@ -82,15 +83,15 @@ if (isPublication) {
 }
 
 // Un numéro de version « propre » (sans suffixe de développement) qui n'est pas reconnu comme
-// publication — par exemple « 1.1.0-beta.4 » : la regex x.y.z ne le couvre pas — ne doit JAMAIS
+// publication — par exemple « 1.1.0-beta.4 » : la regex x.y / x.y.z ne le couvre pas — ne doit JAMAIS
 // être signé avec la clé de test : l'APK aurait l'apparence d'une version officielle sans en avoir
 // la clé. Les canaux de développement suffixent toujours (« -local », « -ci.N », « -dev.N »).
 val devSuffixes = listOf("-local", "-ci.", "-dev.")
 if (!isPublication && devSuffixes.none { ciVersionName.contains(it) }) {
     throw GradleException(
-        "Compilation refusée : la version « $ciVersionName » n'a ni le format d'une publication (x.y.z) " +
+        "Compilation refusée : la version « $ciVersionName » n'a ni le format d'une publication (x.y ou x.y.z) " +
             "ni un suffixe de développement (${devSuffixes.joinToString()}). " +
-            "Ajoutez un suffixe de développement, ou publiez en x.y.z avec la clé personnelle.",
+            "Ajoutez un suffixe de développement, ou publiez en x.y (ou x.y.z) avec la clé personnelle.",
     )
 }
 

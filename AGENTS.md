@@ -26,8 +26,9 @@ Le projet : **CYRAVA** (identifiant de l'appli et paquets du code Kotlin : `fr.c
 
 ## Façon de travailler
 
-- L'utilisateur travaille **uniquement depuis un téléphone**, n'est pas développeur : répondre en
-  **français simple**, ne rien exiger qui demande un ordinateur.
+- L'utilisateur travaille depuis son **téléphone** et, depuis le 15/12/2026, aussi depuis un **PC Windows**
+  (CodeMagic, `adb`) ; il n'est pas développeur : répondre en **français simple**, et proposer une solution
+  depuis le téléphone quand elle existe.
 - Lire le code et les tests avant de modifier. Un problème corrigé = un test de régression.
 - Source de vérité active : `main` (toutes les branches y ont été réunies le 18/11/2026, voir `ARCHIVE.md`). Ne pas reprendre ni fusionner d'anciennes branches sans demande explicite.
 - Les anciennes branches sont obsolètes (liste et derniers commits dans `ARCHIVE.md`) : aucun développement, cherry-pick ou réactivation sans demande explicite. Ne pas supprimer les tags de version ni les releases.

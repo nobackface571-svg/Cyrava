@@ -26,6 +26,7 @@ expect_refusal() { # $1 = description ; le reste = variables d'environnement
   fi
 }
 expect_refusal "version 9.9.9 sans clé" VERSION_NAME=9.9.9
+expect_refusal "version courte 9.9 sans clé" VERSION_NAME=9.9
 expect_refusal "publication demandée sans clé" VERSION_NAME=9.9.9-essai CYRAVA_PUBLICATION=true
 expect_refusal "clé incomplète (mot de passe manquant)" VERSION_NAME=9.9.9 RELEASE_KEYSTORE_PATH="$TESTKS" RELEASE_KEY_ALIAS=x
 expect_refusal "clé de test présentée comme clé de publication" VERSION_NAME=9.9.9 RELEASE_KEYSTORE_PATH="$TESTKS" \

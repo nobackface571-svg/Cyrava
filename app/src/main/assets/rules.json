@@ -573,7 +573,9 @@
       "compra",
       "pagar",
       "acquist",
-      "panier"
+      "panier",
+      "akcept",
+      "zgod"
     ],
     "words": [
       "consent",
@@ -593,7 +595,10 @@
       "cart",
       "abo",
       "free trial",
-      "essai gratuit"
+      "essai gratuit",
+      "einwilligen",
+      "willige",
+      "consenti"
     ]
   },
   "toggles": {
