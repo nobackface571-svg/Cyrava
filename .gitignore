@@ -32,3 +32,6 @@ google-services.json
 *.ap_
 *.dex
 *.log
+
+# ===== Rapports d'outils de relecture (Kilo Code), créés sur le PC du propriétaire =====
+.kilo/
