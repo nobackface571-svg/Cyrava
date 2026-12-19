@@ -157,7 +157,7 @@ Les exports JSON de diagnostic associés à ces essais ont depuis été supprim�
 
 ### Firefox, 10/12 (18 h 37 – 18 h 47), version 1.1.0-beta.4, profil Strict
 
-Relevé à partir de l'historique exporté par l'appli (17 fenêtres). Les 8 captures Didomi de cet essai, nettoyées (texte gardé seulement dans la fenêtre Didomi, noms de sites remplacés, heure retirée), sont conservées dans `core/src/test/resources/captures-didomi-1012/` pour les tests, ainsi qu'une capture de la fenêtre de cookies GitHub (pseudo remplacé) dans `captures-github-1012/` : décision du propriétaire du 19/12/2026 (ni adresse IP, ni adresse mail, ni historique de navigation dedans).
+Relevé à partir de l'historique exporté par l'appli (17 fenêtres). Les 8 captures Didomi de cet essai, nettoyées (texte gardé seulement dans la fenêtre Didomi, noms de sites remplacés, heure retirée), sont conservées dans `core/src/test/resources/captures-didomi-1012/` pour les tests : décision du propriétaire du 19/12/2026 (ni adresse IP, ni adresse mail, ni historique de navigation dedans).
 
 - **Réussis** : 3 refus par les préférences vérifiés (Sirdata, Osano, TCF générique) ; 3 refus avec le bouton du site
   (« non vérifiable » : OneTrust ×2, Axeptio) ; 1 mur payant reconnu.
@@ -166,6 +166,10 @@ Relevé à partir de l'historique exporté par l'appli (17 fenêtres). Les 8 cap
 - **Sourcepoint** (Prisma Media) : « à terminer à la main », validation grisée ; la page ne propose que « Refuser et s'abonner ».
 - **TCF générique** (bouton « Sauvegarder ») : 2 fois « à terminer à la main », validation grisée par le site.
 - Corrections dans la version suivante (voir le journal des versions, `Essais10DecTest`).
+
+### Chrome, 10/12 (21 h 21), version 1.1.0-beta.4
+
+Capture automatique (« Capture incomplète — refus non établi ») de la fenêtre « Manage cookie preferences » de GitHub, ouverte sur une page de pull request dont le texte parlait lui-même de cookies. Capture conservée dans `core/src/test/resources/captures-github-1012/` (pseudo remplacé), décision du propriétaire du 19/12/2026 (ni adresse IP, ni adresse mail, ni historique de navigation dedans). Constats et corrections : journal des versions (10/12), `GithubCookies10DecTest`.
 
 ### Chrome, Firefox et jeux, 12/12, version de test, profil Strict
 

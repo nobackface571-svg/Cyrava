@@ -37,12 +37,15 @@ Le projet : **CYRAVA** (identifiant de l'appli et paquets du code Kotlin : `fr.c
 
 ## Qui fait quoi
 
-Depuis le 20/11/2026, le propriétaire travaille **uniquement avec Claude** (Claude Code) : plus de GPT,
-Codex ni Copilot sur ce projet.
+Depuis le 20/11/2026, le propriétaire travaille **uniquement avec Claude** pour écrire le code : plus de GPT,
+Codex ni Copilot sur ce projet. Depuis le 12/12/2026, c'est Claude **dans le chat** (plus Claude Code) : la session
+ne peut en général ni lancer Gradle ni télécharger le SDK Android, la preuve reste la compilation CodeMagic.
+D'autres outils servent seulement à **relire** (CodeRabbit sur les pull requests ; Cursor ou Kilo Code en lecture
+seule, depuis le 19/12/2026) : ils ne modifient pas le dépôt.
 
 | Rôle | Qui | Ce qu'il fait |
 |---|---|---|
-| Auteur des modifications | Claude (Claude Code) | Code, tests, documentation, sur `main`. |
+| Auteur des modifications | Claude (dans le chat ; avant le 12/12/2026, Claude Code) | Code, tests, documentation, par une branche et une pull request vers `main`. |
 | Relecture sécurité | Agent `.claude/agents/relecteur-securite.md` | Relit chaque modification du moteur, du service ou des workflows ; ne modifie rien. |
 | Vérifications | Agent `.claude/agents/verificateur.md` | Lance les tests et rapporte fidèlement ce qui passe, échoue ou n'a pas été exécuté. |
 
