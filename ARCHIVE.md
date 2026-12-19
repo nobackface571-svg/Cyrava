@@ -1,4 +1,4 @@
-# Archives historiques — RefusBot
+# Archives historiques — CYRAVA (anciennement RefusBot)
 
 ## Source active
 
@@ -11,7 +11,7 @@ anomalie). Toutes les anciennes branches étaient déjà entièrement contenues 
 
 ## Anciennes branches (supprimées le 18/11/2026)
 
-Le propriétaire a supprimé ces branches obsolètes ; seule `main` existe. Leur dernier commit
+Le propriétaire a supprimé ces branches obsolètes ; ce jour-là, seule `main` restait. Leur dernier commit
 est noté ci-dessous : il reste dans l'historique de `main`, donc une branche peut être recréée à
 tout moment à partir de ce numéro.
 
@@ -35,14 +35,20 @@ tout moment à partir de ce numéro.
 | `gpt/security-hardening-20261116` | `12df5f92ca` |
 | `refusbot-ultra-clean` | `3f4621940c` |
 
-Les tags (`v1.0.0`…) et les releases ne sont pas touchés.
+Les tags et les releases ne sont pas touchés. Au 19/12/2026, les tags existants sont `v1.1.0-beta.3`,
+`v1.1.0-beta.4` et `v1.2` (il n'y a pas de tag `v1.0.0`).
+
+Depuis, d'autres branches de travail ont été créées (une par correction, voir les pull requests).
+Plusieurs existent encore sur GitHub ; une branche ne sert plus une fois sa pull request fusionnée,
+et seule `main` fait foi.
 
 ## Règles
 
 - Ne jamais développer à partir d'une ancienne branche ; toute reprise exige une demande explicite
   du propriétaire.
-- Nouvelle branche de travail : `claude/<sujet>` ou `gpt/<sujet>`, partie de `main` à jour, et
-  supprimée une fois fusionnée.
+- Nouvelle branche de travail : un nom court en français qui décrit le sujet (par exemple
+  `corrections-audit-19-12`), partie de `main` à jour, et supprimée une fois fusionnée.
+  Depuis le 20/11/2026, seul Claude écrit le code (voir `AGENTS.md`).
 - En cas de doute, utiliser uniquement `main` et signaler le doute au propriétaire.
 
 La protection GitHub de `main` n'est volontairement pas activée pendant la phase actuelle de

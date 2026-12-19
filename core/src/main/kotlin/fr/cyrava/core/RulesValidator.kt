@@ -44,7 +44,7 @@ object RulesValidator {
         "only allow essential cookies", "allow only essential cookies", "allow essential cookies only",
     )
 
-    /** Taille maximale d'un fichier de règles importé (les règles livrées font environ 16 000 caractères). */
+    /** Taille maximale d'un fichier de règles importé (les règles livrées font environ 27 000 caractères au 19/12/2026). */
     const val MAX_FILE_CHARS = 500_000
 
     /** Nombre maximal de formules par liste : au-delà, l'analyse de chaque écran deviendrait lente. */

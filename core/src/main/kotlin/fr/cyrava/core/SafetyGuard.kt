@@ -45,7 +45,8 @@ class SafetyGuard(private val rules: Rules) {
 
     /**
      * Vérifie un texte isolé. [selectionConfirm] : le moteur a vérifié que tout est refusé ; seules
-     * alors les formules exactes de [SelectionConfirm] (« Autoriser la sélection ») passent.
+     * alors les formules exactes de [SelectionConfirm] (« Autoriser la sélection », « Accepter les choix »,
+     * « Accepter la sélection »… jamais « Tout accepter ») passent.
      */
     fun checkText(raw: String, selectionConfirm: Boolean = false): Verdict {
         // Audit du 21/11 (n° 4) : la forme canonique ne garde que a-z et 0-9. Un libellé russe, grec,
