@@ -82,6 +82,25 @@ if (isPublication) {
     }
 }
 
+// Numéro interne (versionCode) d'une PUBLICATION : calculé à partir du numéro affiché, toujours le même pour une
+// même version, quel que soit le numéro de compilation CodeMagic (audit du 19/12, préparation de F-Droid, qui
+// exige un numéro fixe). 1.3 → 10300, 1.3.1 → 10301, 2.0 → 20000. Il doit être plus grand que les numéros de
+// compilation CodeMagic utilisés jusqu'à la 1.2 (quelques centaines au plus) pour que la 1.3 s'installe par-dessus.
+// Les APK de test et les compilations locales gardent leur numéro (VERSION_CODE ou 1), voir plus haut.
+val publicationVersionCode: Int? = Regex("""(\d+)\.(\d+)(?:\.(\d+))?""").matchEntire(ciVersionName)?.let { m ->
+    val major = m.groupValues[1].toIntOrNull()
+    val minor = m.groupValues[2].toIntOrNull()
+    val patch = m.groupValues[3].ifEmpty { "0" }.toIntOrNull()
+    if (major == null || minor == null || patch == null || major > 2000 || minor > 99 || patch > 99) null
+    else major * 10_000 + minor * 100 + patch
+}
+if (isPublication && publicationVersionCode == null) {
+    throw GradleException(
+        "Publication de la version $ciVersionName refusée : numéro illisible pour le numéro interne " +
+            "(attendu : 1.3 ou 1.3.1, avec au plus 99 pour chaque partie après le premier point).",
+    )
+}
+
 // Un numéro de version « propre » (sans suffixe de développement) qui n'est pas reconnu comme
 // publication — par exemple « 1.1.0-beta.4 » : la regex x.y / x.y.z ne le couvre pas — ne doit JAMAIS
 // être signé avec la clé de test : l'APK aurait l'apparence d'une version officielle sans en avoir
@@ -108,7 +127,7 @@ android {
         applicationId = "fr.cyrava"
         minSdk = 26
         targetSdk = 37
-        versionCode = ciVersionCode
+        versionCode = if (isPublication) publicationVersionCode!! else ciVersionCode
         versionName = ciVersionName
     }
 
