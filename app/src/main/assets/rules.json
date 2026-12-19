@@ -580,7 +580,10 @@
       "onayla",
       "prijm",
       "souhlas",
-      "povol"
+      "povol",
+      "zezw",
+      "zgadz",
+      "prijim"
     ],
     "words": [
       "consent",
@@ -605,7 +608,8 @@
       "willige",
       "consenti",
       "izin ver",
-      "izin verin"
+      "izin verin",
+      "izin veriyorum"
     ]
   },
   "toggles": {

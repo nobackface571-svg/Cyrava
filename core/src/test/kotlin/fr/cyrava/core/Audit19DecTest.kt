@@ -25,7 +25,8 @@ class Audit19DecTest {
         assertFalse(allowed("Consenti"))
         assertFalse(allowed("Consenti tutti"))
         assertFalse(allowed("Consenti e salva"))
-        // Polonais, sans lettres accentuées (les lettres « ę », « ą »… sont déjà bloquées par ailleurs).
+        // Polonais. Les lettres « ę », « ą », « ó »… perdent leur signe à la normalisation (« Akceptuję »
+        // devient « akceptuje ») : elles ne bloquent rien par elles-mêmes. Seul « ł » est bloqué d'office.
         assertFalse(allowed("Akceptuj"))
         assertFalse(allowed("Akceptuj wszystkie"))
         assertFalse(allowed("Zgoda"))
@@ -138,5 +139,86 @@ class Audit19DecTest {
     fun `les regles livrees restent valides avec les nouveaux mots`() {
         val report = RulesValidator.validate(TestRules.rules)
         assertTrue(report.errors.joinToString(), report.isValid)
+    }
+
+    // --- Relecture du 19/12 (après la PR 49) : trous restants en polonais, tchèque et turc ---------------
+
+    /**
+     * Morceaux de mots ajoutés. Chacun est UN SEUL mot (sans espace) : la lecture « refus avec négation »
+     * de [SafetyGuard.isNegatedConsent] cherche les formes interdites mot par mot ; un morceau avec une
+     * espace y serait ignoré, et « Ne pas accepter, <acceptation> » pourrait passer.
+     */
+    private val relectureSubstrings = listOf("zezw", "zgadz", "prijim")
+
+    /** Mot entier turc ajouté (« İzin veriyorum » = « j'autorise »). */
+    private val relectureWords = listOf("izin veriyorum")
+
+    @Test
+    fun `relecture - les nouveaux mots sont dans les regles livrees, sans espace pour les morceaux`() {
+        relectureSubstrings.forEach {
+            assertTrue("forme « $it » absente", it in TestRules.rules.forbiddenSubstrings)
+            assertFalse("la forme « $it » ne doit pas contenir d'espace", it.contains(' '))
+        }
+        relectureWords.forEach { assertTrue("mot « $it » absent", it in TestRules.rules.forbiddenWords) }
+        // Aucun morceau de mot des règles livrées ne contient d'espace (même raison que ci-dessus).
+        assertEquals(emptyList<String>(), TestRules.rules.forbiddenSubstrings.filter { it.contains(' ') })
+    }
+
+    @Test
+    fun `relecture - les acceptations polonaises restantes sont bloquees`() {
+        // « Zezwól » = « autorise » (Cookiebot et d'autres : « Zezwól na wszystkie » = autoriser tout).
+        assertFalse(allowed("Zezwól"))
+        assertFalse(allowed("Zezwól na wszystkie"))
+        assertFalse(allowed("Zezwól na wybór"))
+        assertFalse(allowed("Zezwalaj na wszystkie"))
+        // « Zgadzam się » = « je suis d'accord ».
+        assertFalse(allowed("Zgadzam się"))
+        assertFalse(allowed("Zgadzam się na wszystkie"))
+        // Polonais accentué : la lettre « ę » ne bloque rien seule, c'est bien le mot qui bloque.
+        assertFalse(allowed("Akceptuję"))
+    }
+
+    @Test
+    fun `relecture - les acceptations tcheques et turques restantes sont bloquees`() {
+        // Tchèque : « Přijímám » = « j'accepte » (forme conjuguée, que « prijm » ne couvrait pas).
+        assertFalse(allowed("Přijímám"))
+        assertFalse(allowed("Přijímám vše"))
+        // Turc : « İzin veriyorum » = « j'autorise » (« izin ver » est un mot entier, il ne la couvrait pas).
+        assertFalse(allowed("İzin veriyorum"))
+        assertFalse(allowed("Tümüne izin veriyorum"))
+    }
+
+    @Test
+    fun `relecture - une negation ne debloque pas ces acceptations`() {
+        assertFalse(allowed("Ne pas accepter, zezwól na wszystkie"))
+        assertFalse(allowed("Don't accept, zgadzam się"))
+        assertFalse(allowed("Sans accepter, přijímám"))
+        assertFalse(allowed("Ne pas accepter izin veriyorum"))
+    }
+
+    @Test
+    fun `relecture - refus et reglages restent lisibles`() {
+        val r = TestRules.rules
+        val lists = mapOf(
+            "refuse" to r.refuse, "globalReject" to r.globalReject, "options" to r.options,
+            "confirm" to r.confirm, "vendorTabs" to r.vendorTabs, "back" to r.back,
+            "radioRefuse" to r.radioRefuse, "hints" to r.hints,
+        )
+        val hits = lists.flatMap { (name, phrases) ->
+            phrases.flatMap { p ->
+                relectureSubstrings.filter { p.contains(it) }.map { "$name : « $p » contient « $it »" } +
+                    relectureWords.filter { TextNormalizer.containsPhrase(p, it) }.map { "$name : « $p » contient « $it »" }
+            }
+        }
+        assertEquals(emptyList<String>(), hits)
+        // Refus et réglages polonais, tchèques et turcs : pas bloqués par les nouveaux mots (ils ne sont pas
+        // cliqués pour autant : aucune formule dans ces langues n'est dans les règles).
+        assertTrue(allowed("Odrzuć wszystkie"))
+        assertTrue(allowed("Ustawienia"))
+        assertTrue(allowed("Odmítnout vše"))
+        assertTrue(allowed("İzinleri yönet"))
+        assertTrue(allowed("Tümünü reddet"))
+        // Formules de refus exactes d'autres langues : toujours autorisées.
+        assertTrue(allowed("Nicht einwilligen"))
     }
 }
