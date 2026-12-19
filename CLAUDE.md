@@ -5,9 +5,12 @@ Règles du projet et répartition des rôles (Claude uniquement depuis le 20/11/
 
 ## Conditions de travail de l'utilisateur
 
-- Tout se fait **depuis un téléphone Android** (Samsung S23 FE), sans ordinateur.
-  Ne jamais demander une action qui exige un PC. Ne pas déclencher de fenêtre d'approbation
-  (modification d'environnement, saisie de secret…) : elles ne se valident pas depuis le téléphone.
+- Le propriétaire travaille depuis son **téléphone Android** (Samsung S23 FE) et, depuis le 15/12/2026,
+  aussi depuis un **PC Windows** (CodeMagic dans le navigateur, `adb` : logcat et `uiautomator dump`).
+  Une action sur PC peut donc lui être proposée, mais toujours avec une solution depuis le téléphone
+  quand elle existe. Ne pas déclencher de fenêtre d'approbation (modification d'environnement, saisie de secret…).
+- Depuis le 12/12/2026, le travail se fait avec Claude **dans le chat** (plus Claude Code) : la session ne peut
+  en général ni lancer Gradle ni télécharger le SDK Android. Écrire alors « non compilé, vérifié seulement à la lecture ».
 - Toujours répondre en **français**, avec des mots simples et sans jargon de développement ;
   les sous-agents aussi.
 - Donner des points d'étape courts et répondre aux questions posées avant de continuer le travail.
@@ -71,6 +74,10 @@ téléphone » (règle de sécurité ci-dessous) ; le propriétaire fait lui-mê
 - Jamais de statistique inventée, jamais de refus annoncé « vérifié » sans observation : la fermeture
   d'une fenêtre ne prouve rien (statut `UNVERIFIED`), un interrupteur d'état inconnu n'est jamais compté comme désactivé : le résultat est `PARTIAL` si une partie a été
   vérifiée, sinon `IMPOSSIBLE` ou « à terminer à la main » (`HANDED_OVER`) selon le réglage.
+- Les fichiers de diagnostic et l'historique du propriétaire ne sont jamais publiés dans le dépôt (07/12/2026).
+  Seule exception, décidée le 19/12/2026 : les captures nettoyées du 10/12 déjà présentes dans
+  `core/src/test/resources/` (sans adresse IP, mail ni historique de navigation) sont gardées pour les tests.
+  Pour toute nouvelle capture, refaire la fenêtre à la main dans un test, sans copier le fichier.
 - Ne jamais écrire qu'un test a eu lieu sur un vrai téléphone s'il n'est pas consigné dans
   `docs/essais-reels.md` (essais faits par le propriétaire, depuis le 22/11, à partir de l'historique de l'appli).
   Tout ce que Claude vérifie lui-même reste simulé (tests JUnit, diagnostics rejoués).
@@ -86,7 +93,7 @@ téléphone » (règle de sécurité ci-dessous) ; le propriétaire fait lui-mê
 - `app/` : appli Android (Compose, Material 3). `demo/` : appli de test (WebView) pour l'émulateur.
 - Vérification complète : `./gradlew test :app:lintRelease :app:assembleRelease`.
   Il faut le SDK Android : lancer une fois `bash scripts/installer-sdk-android.sh` (environ une
-  minute ; l'environnement « Refusebot » autorise `dl.google.com`). Sans ce serveur, seul
+  minute ; il faut un accès réseau à `dl.google.com`, que la session du chat n'a en général pas). Sans ce serveur, seul
   `./gradlew :core:test` reste possible avec un projet Gradle séparé, et la CI fait le reste.
 - **Protection des dépenses GitHub Actions** : aucun job ne doit démarrer sans l'entrée `authorize_paid_usage` explicitement réglée sur `true` pour cette exécution. Elle est obligatoire et vaut `false` par défaut dans tous les workflows. Ne jamais l'activer à la place du propriétaire ; une demande générale de compilation/test/correction ne vaut pas accord de dépense. Seule une demande explicite d'utiliser le budget payant pour l'exécution concernée autorise son activation. Le budget Actions reste limité à 5 $ avec arrêt automatique et alertes. Le budget est global au compte ; cette garde protège les workflows de ce dépôt.
 - CI : CodeMagic (`codemagic.yaml`, tests + lint + APK, **lancé à la main** par le propriétaire) ; GitHub Actions, uniquement sur lancement manuel et après autorisation explicite par exécution (`authorize_paid_usage: true`), sinon tous les jobs sont ignorés. Numéro de version dans `gradle.properties` (`cyrava.version`),

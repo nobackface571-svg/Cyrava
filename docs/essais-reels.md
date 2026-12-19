@@ -157,7 +157,7 @@ Les exports JSON de diagnostic associés à ces essais ont depuis été supprim�
 
 ### Firefox, 10/12 (18 h 37 – 18 h 47), version 1.1.0-beta.4, profil Strict
 
-Relevé à partir de l'historique exporté par l'appli (17 fenêtres) ; les fichiers de diagnostic ne sont pas publiés.
+Relevé à partir de l'historique exporté par l'appli (17 fenêtres). Les 8 captures Didomi de cet essai, nettoyées (texte gardé seulement dans la fenêtre Didomi, noms de sites remplacés, heure retirée), sont conservées dans `core/src/test/resources/captures-didomi-1012/` pour les tests : décision du propriétaire du 19/12/2026 (ni adresse IP, ni adresse mail, ni historique de navigation dedans).
 
 - **Réussis** : 3 refus par les préférences vérifiés (Sirdata, Osano, TCF générique) ; 3 refus avec le bouton du site
   (« non vérifiable » : OneTrust ×2, Axeptio) ; 1 mur payant reconnu.
@@ -166,6 +166,29 @@ Relevé à partir de l'historique exporté par l'appli (17 fenêtres) ; les fich
 - **Sourcepoint** (Prisma Media) : « à terminer à la main », validation grisée ; la page ne propose que « Refuser et s'abonner ».
 - **TCF générique** (bouton « Sauvegarder ») : 2 fois « à terminer à la main », validation grisée par le site.
 - Corrections dans la version suivante (voir le journal des versions, `Essais10DecTest`).
+
+### Chrome, 10/12 (21 h 21), version 1.1.0-beta.4
+
+Capture automatique (« Capture incomplète — refus non établi ») de la fenêtre « Manage cookie preferences » de GitHub, ouverte sur une page de pull request dont le texte parlait lui-même de cookies. Capture conservée dans `core/src/test/resources/captures-github-1012/` (pseudo remplacé), décision du propriétaire du 19/12/2026 (ni adresse IP, ni adresse mail, ni historique de navigation dedans). Constats et corrections : journal des versions (10/12), `GithubCookies10DecTest`.
+
+### Chrome, Firefox et jeux, 12/12, version de test, profil Strict
+
+Relevé à partir des constats décrits dans le journal des versions (corrections du 12/12) ; version exacte non relevée.
+
+- **Commanders Act (TrustCommander, Moulinex)** : « Refuser les cookies non nécessaires » et « Mes choix » non reconnus ; résultat « aucune option de refus ».
+- **Didomi (France TV, MétéoMédia, Firefox)** : après « Paramétrer », le premier écran Didomi restait dans la page à côté des préférences ouvertes ; « Paramétrer » touché de nouveau, puis « bouton de validation introuvable ».
+- **Consentmanager (Chrome)** : le titre « Gérer les paramètres » pris pour le bouton d'options et touché à sa position.
+- **Jeu Z Route** : la fenêtre demande de désactiver une option pour refuser, mais sa case n'annonce pas son état ; CYRAVA n'a rien touché.
+- Corrections dans la version suivante (voir le journal des versions, `Essais12DecTest`).
+
+### Opera et jeux, 15/12, version de test, profil Strict, avec journal Android (adb, logcat) et radiographies de l'écran (uiautomator)
+
+Relevé à partir des constats décrits dans les corrections du 15/12 (pull request n° 47) ; version exacte non relevée.
+
+- **Fenêtre Google « Avant d'accéder à Google » (Opera)** : « Tout refuser » annoncé visible et cliquable, mais de hauteur nulle, collé au bas de la page (en partie sous la barre du navigateur) ; Opera n'a pas exécuté le clic, la fenêtre n'a pas bougé et CYRAVA a conclu « Refus impossible ».
+- **Jeu Military Overturn** : après la validation, la fenêtre a disparu puis l'appli n'a plus fourni d'écran lisible ; aucun résultat n'a été écrit dans l'historique.
+- Fenêtres sans aucun choix de refus (« J'ai compris », « OK ») : CYRAVA n'a rien cliqué, mais la notification disait « refus impossible ».
+- Corrections dans la version suivante (voir le journal des versions, `Essais15DecTest`).
 
 ## Ce qui reste à faire
 
