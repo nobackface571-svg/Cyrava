@@ -59,7 +59,13 @@ class DefilementSansFin12DecTest {
         assertFalse("aucun succès annoncé sur une page", outcome?.success == true)
     }
 
-    /** Bloc à part (pas la page entière) qui ne montre jamais aucun choix : arrêt sans dépasser le plafond « à l'aveugle ». */
+    /**
+     * Bloc à part (pas la page entière) qui ne montre jamais aucun choix et défile sans fin. Relecture CodeRabbit (PR 51) :
+     * l'ancienne version de cet écran (« Tout accepter » + « Enregistrer ») arrêtait le moteur AVANT tout défilement ; le
+     * test restait vert même sans plafond. Ici, « Paramétrer » ouvre la suite et le moteur défile vraiment.
+     * Les défilements sans nouveau choix s'arrêtent d'abord (MAX_SCROLLS_WITHOUT_NEWS, 15) ; le plafond « à
+     * l'aveugle » (MAX_BLIND_SCROLLS, 20) n'est qu'un second filet.
+     */
     private class EndlessText : FakeApp("com.android.chrome") {
         var page = 0
         var scrolls = 0
@@ -70,7 +76,7 @@ class DefilementSansFin12DecTest {
             )
             box.addChild(text("Vos choix pour les cookies : nos partenaires utilisent des traceurs et vos données personnelles."))
             box.addChild(Tree.button("Tout accepter"))
-            box.addChild(Tree.button("Enregistrer"))
+            box.addChild(Tree.button("Paramétrer"))
             (0 until 4).forEach { box.addChild(text("Paragraphe ${page * 4 + it} sur la mesure d'audience des partenaires.")) }
             val page = node("android.view.View", bounds = Bounds(0, 200, 1080, 2300), children = listOf(text("Article du site")))
             return Tree.window(node("android.webkit.WebView", bounds = Bounds(0, 200, 1080, 2300), children = listOf(page, box)))
@@ -85,7 +91,10 @@ class DefilementSansFin12DecTest {
         val app = EndlessText()
         val engine = RefusalEngine(TestRules.rules) { clock.now }.apply { completeRefusal = true; holdWhenUnverifiable = true }
         val r = runEngine(app, engine, clock)
-        assertTrue("défilements : ${app.scrolls}", app.scrolls <= 20)
+        // Le moteur a vraiment défilé, puis s'est arrêté sous les deux plafonds.
+        // 15 : MAX_SCROLLS_WITHOUT_NEWS, en dessous du plafond « à l'aveugle » de 20 (constantes privées du moteur).
+        assertTrue("défilements : ${app.scrolls}", app.scrolls in 1..15)
+        assertNotNull("la session doit se terminer", r.outcome)
         assertFalse(r.outcome?.success == true)
         // Jamais « Tout accepter ».
         assertFalse(app.clickedLabels.any { it.contains("accepter", ignoreCase = true) })

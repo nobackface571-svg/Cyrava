@@ -17,13 +17,14 @@ class UserTakeover(
     private val graceMs: Long = GRACE_MS,
     private val minBackwardPx: Int = MIN_BACKWARD_PX,
 ) {
-    private val lastPosition = HashMap<String, Int>()
+    /** Point le plus bas atteint par chaque liste (plus grande position « scrollY ») depuis la dernière référence. */
+    private val lowestPoint = HashMap<String, Int>()
     private var ownMoveUntil = Long.MIN_VALUE
 
     /** Nouvelle session : les positions d'avant ne comptent plus. */
     @Synchronized
     fun reset() {
-        lastPosition.clear()
+        lowestPoint.clear()
         ownMoveUntil = Long.MIN_VALUE
     }
 
@@ -40,9 +41,17 @@ class UserTakeover(
     @Synchronized
     fun onScrolled(list: String, position: Int, now: Long): Boolean {
         if (position < 0) return false
-        val previous = lastPosition.put(list, position) ?: return false
-        if (now <= ownMoveUntil) return false
-        return previous - position >= minBackwardPx
+        val lowest = lowestPoint[list]
+        // Première position connue, ou mouvement attribué à CYRAVA : nouvelle référence, rien n'est conclu.
+        if (lowest == null || now <= ownMoveUntil) {
+            lowestPoint[list] = position
+            return false
+        }
+        // Relecture CodeRabbit (PR 51) : la remontée est mesurée depuis le point le plus bas atteint, et non depuis le
+        // dernier petit pas. Une remontée lente (900, 880, 860, 840, 820) est donc vue.
+        val newLowest = maxOf(lowest, position)
+        lowestPoint[list] = newLowest
+        return newLowest - position >= minBackwardPx
     }
 
     companion object {

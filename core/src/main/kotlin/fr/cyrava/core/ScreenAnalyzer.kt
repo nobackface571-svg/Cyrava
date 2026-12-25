@@ -586,6 +586,7 @@ class ScreenAnalyzer(private val rules: Rules, private val guard: SafetyGuard = 
         if (question.isBlank()) return false
         val words = question.split(' ')
         if (YES_NO_NEGATIVE_WORDS.any { w -> words.any { it.startsWith(w) } }) return false
+        if (words.any { it in YES_NO_NEGATIVE_EXACT_WORDS }) return false
         if (Inversions.find(question) != null) return false
         if (requireAuthorization && YES_NO_AUTHORIZATION_WORDS.none { w -> words.any { it.startsWith(w) } }) return false
         return true
@@ -1824,8 +1825,14 @@ class ScreenAnalyzer(private val rules: Rules, private val guard: SafetyGuard = 
             "arret", "cess",
             // Commit du 12/12 retrouvé (relecture sécurité, PR 40) : « Révoquer », « Limiter », « Restreindre »,
             // « Se désinscrire », « Pas d'accord » : « Non » y garderait les cookies.
-            "revoqu", "revoc", "revok", "limit", "restrei", "restrict", "desinscri", "disagre", "desaccord", "widerruf",
+            "revoqu", "revoc", "revok", "restrei", "restrict", "desinscri", "disagre", "desaccord", "widerruf",
+            // Relecture CodeRabbit (PR 51) : seulement le verbe « limiter » (« Acceptez-vous de limiter… ? »), jamais
+            // l'adjectif « limité » / « limited » (« Do you allow limited personalised ads? » est une vraie demande).
+            "limiter", "limitez", "limitons", "limitar", "limiting", "limitation", "limitacion", "einschrank", "beschrank",
         )
+
+        /** Mots entiers (et non débuts de mots) d'une question sur un refus : « Do you agree to limit tracking? ». */
+        val YES_NO_NEGATIVE_EXACT_WORDS = setOf("limit", "limits")
 
         /** Liens d'une ligne de choix, jamais lus comme la question (forme canonique). */
         val YES_NO_LINK_TEXTS = setOf(

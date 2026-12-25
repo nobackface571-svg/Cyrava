@@ -303,10 +303,11 @@ class CyravaAccessibilityService : AccessibilityService() {
                     // silence (engine.reset), avant que stopSession ne la journalise. Plus aucune trace dans
                     // l'historique ni le diagnostic. Elle est désormais terminée comme « interrompue » et notée.
                     // Relecture sécurité : écriture protégée de l'annulation (stopSession annule la session juste après).
-                    withContext(NonCancellable) {
-                        engine.abort("mise en pause par l'utilisateur", withDiagnostic = true)?.let { onOutcome(it) }
-                    }
+                    // Relecture CodeRabbit (PR 51) : la session est effacée AVANT l'écriture, qui peut attendre. Sinon,
+                    // CYRAVA réactivé pendant cette attente démarrait une nouvelle session que le reset effaçait ensuite.
+                    val paused = engine.abort("mise en pause par l'utilisateur", withDiagnostic = true)
                     engine.reset()
+                    if (paused != null) withContext(NonCancellable) { onOutcome(paused) }
                     return
                 }
                 val fullWanted = engine.consumeFullCaptureRequest()

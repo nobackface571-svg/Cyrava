@@ -47,4 +47,34 @@ class UserTakeoverTest {
         t.reset()
         assertFalse(t.onScrolled(list, 0, 12_000))
     }
+
+    /** Relecture CodeRabbit (PR 51) : petits pas de 20, aucun n'atteint le seuil ; la remontée totale, si. */
+    @Test
+    fun `remontee lente par petits pas - vue`() {
+        val t = UserTakeover()
+        assertFalse(t.onScrolled(list, 900, 10_000))
+        assertFalse(t.onScrolled(list, 880, 10_100))
+        assertFalse(t.onScrolled(list, 860, 10_200))
+        assertTrue(t.onScrolled(list, 840, 10_300))
+    }
+
+    @Test
+    fun `descente, petite remontee, nouvelle descente - jamais une reprise en main`() {
+        val t = UserTakeover()
+        t.onScrolled(list, 100, 10_000)
+        assertFalse(t.onScrolled(list, 900, 10_100))
+        assertFalse(t.onScrolled(list, 870, 10_200))
+        assertFalse(t.onScrolled(list, 1_500, 10_300))
+        assertFalse(t.onScrolled(list, 1_470, 10_400))
+    }
+
+    @Test
+    fun `remontee pendant le delai de grace - la reference repart de la`() {
+        val t = UserTakeover()
+        t.onScrolled(list, 900, 10_000)
+        t.ownAction(10_100)
+        assertFalse(t.onScrolled(list, 200, 11_000))
+        // Après le délai : un petit pas depuis la nouvelle référence n'est pas une reprise en main.
+        assertFalse(t.onScrolled(list, 180, 13_000))
+    }
 }

@@ -49,6 +49,29 @@ class RelectureCodeRabbitPr40Test {
         }
     }
 
+    // --- Relecture CodeRabbit (PR 51) : « limited » (adjectif) n'est pas « limiter » (verbe) ----------------------
+
+    @Test fun `limited personalised ads - une vraie demande, No est un refus`() {
+        for (q in listOf("Do you allow limited personalised ads?", "Acceptez-vous la publicité limitée ?")) {
+            val en = q.startsWith("Do")
+            val a = analyzer.analyze(screen(q, radio(if (en) "No" else "Non"), radio(if (en) "Yes" else "Oui", checked = true)))
+            assertEquals("« $q » : ${a.buttons.map(::canon)}", 1, a.buttons(ButtonKind.RADIO_REFUSE).size)
+        }
+    }
+
+    @Test fun `limiter le suivi - No garderait le suivi, aucun choix`() {
+        for (q in listOf(
+            "Do you agree to limit tracking?", "Do you allow limiting the use of your data?",
+            "Acceptez-vous la limitation du suivi ?", "Vous autorisez : limitez le partage ?",
+            "Stimmen Sie zu, die Nutzung einzuschränken?",
+        )) {
+            val en = q.startsWith("Do")
+            val a = analyzer.analyze(screen(q, radio(if (en) "No" else "Non"), radio(if (en) "Yes" else "Oui")))
+            assertTrue("« $q » : ${a.buttons.map(::canon)}",
+                a.buttons(ButtonKind.RADIO_REFUSE).isEmpty() && a.buttons(ButtonKind.REFUSE).none { canon(it) == "non" || canon(it) == "no" })
+        }
+    }
+
     // --- « Non » / « Oui » posés dans un enfant du radio --------------------------------------------------------
 
     @Test fun `etiquette Non dans un enfant du radio - toujours reconnue`() {
