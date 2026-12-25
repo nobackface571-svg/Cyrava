@@ -55,6 +55,9 @@ private fun reasonRes(id: String): Int? = when (id) {
     "budget_time" -> R.string.reason_budget_time
     "timeout" -> R.string.reason_timeout
     "stall" -> R.string.reason_stall
+    "page_wide_scrolls" -> R.string.reason_page_wide_scrolls
+    "blind_scrolls" -> R.string.reason_blind_scrolls
+    "user_takeover" -> R.string.reason_user_takeover
     "scroll_impossible" -> R.string.reason_scroll_impossible
     "scroll_global" -> R.string.reason_scroll_global
     "closed_no_confirm" -> R.string.reason_closed_no_confirm
@@ -141,7 +144,7 @@ fun adviceRes(e: fr.cyrava.data.LogEntry): Int? {
         "observation", "observation_truncated" -> R.string.advice_observation
         "prudent", "prudent_truncated", "new_interface_prudent" -> R.string.advice_prudent
         "closed_no_confirm", "window_left", "left_truncated" -> R.string.advice_closed
-        "user_pause", "emergency_stop", "rules_changed", "service_interrupted", "service_stopped" -> null
+        "user_pause", "user_takeover", "emergency_stop", "rules_changed", "service_interrupted", "service_stopped" -> null
         "long_list_hold", "doubtful_hold", "doubtful_hold_detail", "unknown_hold", "unexplored_hold", "confirm_greyed", "save_greyed_didomi", "opt_out_by_hand" -> R.string.advice_finish_by_hand
         else -> when (e.status) {
             fr.cyrava.core.OutcomeStatus.PARTIAL -> R.string.advice_partial
