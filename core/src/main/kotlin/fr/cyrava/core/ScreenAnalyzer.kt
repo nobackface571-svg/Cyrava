@@ -582,7 +582,9 @@ class ScreenAnalyzer(private val rules: Rules, private val guard: SafetyGuard = 
      * Une ligne de boutons porte le nom d'une finalité (« Mesure d'audience ») : seule la règle commune s'applique.
      */
     private fun yesNoQuestionAllowsNo(parts: List<String>, requireAuthorization: Boolean): Boolean {
-        val question = parts.joinToString(" ")
+        // « Acceptez-vous le suivi sans limite ? » : une vraie demande. Seule cette formule est mise de côté ; toute
+        // autre tournure négative de la question compte encore.
+        val question = parts.joinToString(" ").replace(YES_NO_WITHOUT_LIMIT, " ").trim()
         if (question.isBlank()) return false
         val words = question.split(' ')
         if (YES_NO_NEGATIVE_WORDS.any { w -> words.any { it.startsWith(w) } }) return false
@@ -1829,13 +1831,21 @@ class ScreenAnalyzer(private val rules: Rules, private val guard: SafetyGuard = 
             // Relecture CodeRabbit (PR 51) : seulement le verbe « limiter » (« Acceptez-vous de limiter… ? »), jamais
             // l'adjectif « limité » / « limited » (« Do you allow limited personalised ads? » est une vraie demande).
             "limiter", "limitez", "limitons", "limitar", "limiting", "limitation", "limitacion", "einschrank", "beschrank",
+            // Demande du 27/12 : le verbe « réduire », jamais l'adjectif « réduite » / « reduced ». (« Restreindre » : « restrei ».)
+            "reduir", "reduis", "reduction", "reducing", "reducir", "reduccion", "reduzieren",
         )
 
         /**
          * Mots entiers (et non débuts de mots) d'une question sur un refus : « Do you agree to limit tracking? »,
-         * « Acceptez-vous que le site limite le suivi ? ». Jamais « limitée » : simple adjectif.
+         * « Acceptez-vous que le site limite le suivi ? ». Jamais « limitée » : simple adjectif. « Réduit » peut être
+         * l'un ou l'autre : dans le doute, aucun choix.
          */
-        val YES_NO_NEGATIVE_EXACT_WORDS = setOf("limit", "limits", "limite", "limitent", "limitiez", "limitions")
+        val YES_NO_NEGATIVE_EXACT_WORDS = setOf(
+            "limit", "limits", "limite", "limitent", "limitiez", "limitions", "reduit", "reduce", "reduces",
+        )
+
+        /** « sans limite(s) » (forme canonique) : renforce la demande, ne l'inverse pas. */
+        val YES_NO_WITHOUT_LIMIT = Regex("\\bsans limites?\\b")
 
         /** Liens d'une ligne de choix, jamais lus comme la question (forme canonique). */
         val YES_NO_LINK_TEXTS = setOf(

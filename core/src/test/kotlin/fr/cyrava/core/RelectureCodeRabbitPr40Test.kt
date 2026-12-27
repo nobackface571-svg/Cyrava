@@ -83,6 +83,42 @@ class RelectureCodeRabbitPr40Test {
         }
     }
 
+    @Test fun `reduire et restreindre conjugues - Non garderait le suivi, aucun choix`() {
+        val verbs = listOf(
+            "réduise", "réduisent", "réduisions", "réduisiez", "réduit", "réduira", "réduirait",
+            "restreigne", "restreignent", "restreignions", "restreigniez", "restreint", "restreindra", "restreindrait",
+        )
+        val questions = verbs.map { "Acceptez-vous que le site $it le suivi publicitaire ?" } + listOf(
+            "Acceptez-vous de réduire le suivi ?", "Acceptez-vous de restreindre le suivi ?",
+            "Acceptez-vous la réduction du suivi ?", "Vous autorisez : réduisez le suivi", "Vous autorisez : restreignez le suivi",
+            "Acceptez-vous que le site réduise le suivi sans limite ?",
+            // Rapport du 27/12 : la même question dans une autre langue de l'appli.
+            "Do you agree to reduce tracking?", "Do you allow reducing the use of your data?",
+            "Stimmen Sie zu, die Nutzung zu reduzieren?", "¿Acepta reducir el seguimiento?",
+        )
+        for (q in questions) {
+            val en = q.startsWith("Do") || q.startsWith("¿")
+            val a = analyzer.analyze(screen(q, radio(if (en) "No" else "Non"), radio(if (en) "Yes" else "Oui", checked = true)))
+            assertTrue("« $q » : ${a.buttons.map(::canon)}",
+                a.buttons(ButtonKind.RADIO_REFUSE).isEmpty() && a.buttons(ButtonKind.REFUSE).none { canon(it) == "non" || canon(it) == "no" })
+        }
+    }
+
+    @Test fun `sans limite et publicite reduite - de vraies demandes, Non est un refus`() {
+        for (q in listOf(
+            "Acceptez-vous le suivi publicitaire sans limite ?", "Acceptez-vous le partage de vos données sans limites ?",
+            "Acceptez-vous la publicité réduite ?", "Do you allow reduced personalised ads?",
+        )) {
+            val en = q.startsWith("Do")
+            val a = analyzer.analyze(screen(q, radio(if (en) "No" else "Non"), radio(if (en) "Yes" else "Oui", checked = true)))
+            assertEquals("« $q » : ${a.buttons.map(::canon)}", 1, a.buttons(ButtonKind.RADIO_REFUSE).size)
+        }
+        // Une autre tournure négative reste une question ambiguë, même avec « sans limite ».
+        for (q in listOf("Acceptez-vous de naviguer sans suivi, sans limite ?", "Acceptez-vous de ne pas être suivi, sans limite ?")) {
+            assertTrue("« $q »", analyzer.analyze(screen(q, radio("Non"), radio("Oui", checked = true))).buttons(ButtonKind.RADIO_REFUSE).isEmpty())
+        }
+    }
+
     // --- « Non » / « Oui » posés dans un enfant du radio --------------------------------------------------------
 
     @Test fun `etiquette Non dans un enfant du radio - toujours reconnue`() {
