@@ -597,10 +597,13 @@ class ScreenAnalyzer(private val rules: Rules, private val guard: SafetyGuard = 
      * Une ligne de boutons porte le nom d'une finalité (« Mesure d'audience ») : seule la règle commune s'applique.
      */
     private fun yesNoQuestionAllowsNo(parts: List<String>, requireAuthorization: Boolean): Boolean {
-        val question = parts.joinToString(" ")
+        // « Acceptez-vous le suivi sans limite ? » : une vraie demande. Seule cette formule est mise de côté ; toute
+        // autre tournure négative de la question compte encore.
+        val question = parts.joinToString(" ").replace(YES_NO_WITHOUT_LIMIT, " ").trim()
         if (question.isBlank()) return false
         val words = question.split(' ')
         if (YES_NO_NEGATIVE_WORDS.any { w -> words.any { it.startsWith(w) } }) return false
+        if (words.any { it in YES_NO_NEGATIVE_EXACT_WORDS }) return false
         if (Inversions.find(question) != null) return false
         if (requireAuthorization && YES_NO_AUTHORIZATION_WORDS.none { w -> words.any { it.startsWith(w) } }) return false
         return true
@@ -1264,6 +1267,8 @@ class ScreenAnalyzer(private val rules: Rules, private val guard: SafetyGuard = 
                 a = a.parent
             }
         }
+        val tabNodes = java.util.Collections.newSetFromMap(java.util.IdentityHashMap<UiNode, Boolean>())
+        categoryTabs.forEach { tab -> tab.labelNode.walk().forEach { tabNodes.add(it) } }
         for (t in toggleNodes) {
             val ownLabel = canonTexts[t].orEmpty().joinToString(" ")
             val row = toggleRow(t, togglesInSubtree)
@@ -1304,19 +1309,16 @@ class ScreenAnalyzer(private val rules: Rules, private val guard: SafetyGuard = 
             // Interrupteurs qui restent légitimement activés : « toujours actif », catégorie obligatoire
             // « Nécessaires » (Cookiebot, Franklin 18/11 : le site refuse de la décocher et affiche une
             // alerte bloquante), ou case dont l'état activé signifie un refus (« Non », « Refuser »).
-            val firstRowText = row.walk().map { canonTexts[it].orEmpty().firstOrNull().orEmpty() }.firstOrNull { it.isNotEmpty() }.orEmpty()
             // Audit I3 : « obligatoire », « requis »… seulement comme libellé court de la ligne (badge,
             // titre), ou sur un interrupteur grisé ; jamais trouvé au milieu d'une description.
-            val shortRowTexts = row.walk().flatMap { canonTexts[it].orEmpty().asSequence() }
-                .filter { TextNormalizer.wordCount(it) <= 4 }.toList()
-            val alwaysActiveHere = rules.alwaysActive.any { p ->
-                // Contre-audit : libellé EXACT seulement (« Toujours actif », « Obligatoire ») ;
-                // un badge « Consentement requis » ne suffit pas.
-                shortRowTexts.any { it == p } ||
-                    (!t.isEnabled && TextNormalizer.containsPhrase(rowText, p))
-            }
-            val keptOn = alwaysActiveHere ||
-                isNecessaryHeading(ownLabel) || isNecessaryHeading(firstRowText) ||
+            // Contre-audit : libellé EXACT seulement (« Toujours actif », « Obligatoire ») ;
+            // un badge « Consentement requis » ne suffit pas.
+            // Audit du 27/12 (A1) : une mention de la ligne « Nécessaires » voisine, ou un onglet « Strictement
+            // nécessaires », ne suffit plus (voir [necessity]). Avant, un interrupteur publicitaire ainsi « protégé »
+            // était enregistré activé, et le résultat s'affichait « vérifié ».
+            val inCard = row !== t && (togglesInSubtree[row.parent] ?: 0) > 1
+            val necessity = necessity(t, row, inCard, canonTexts, sharedLabels, tabNodes, tabLabels)
+            val keptOn = isNecessaryHeading(ownLabel) || necessity == Necessity.NECESSARY ||
                 (ownLabel.isNotEmpty() && (ownLabel in rules.keepCheckedLabels || ownLabel in rules.refusalFormulas))
             if (keptOn) {
                 keptOnSignatures.add(sig)
@@ -1324,6 +1326,12 @@ class ScreenAnalyzer(private val rules: Rules, private val guard: SafetyGuard = 
             }
             // Activé mais grisé : impossible à décocher. Il reste compté comme activé (jamais « refusé »).
             if (!t.isEnabled) continue
+            // Obligatoire ou facultatif, impossible à dire : aucune cible, donc jamais décoché ; il compte comme activé,
+            // comme un interrupteur grisé ou bloqué par le garde-fou.
+            if (necessity == Necessity.DOUBTFUL) {
+                checked.add(ToggleCandidate(t, sig, ownLabel, target = null, blocked = null, noTapFallback = true))
+                continue
+            }
             // Même règle que les boutons : pas d'appui aux coordonnées hors de la partie visible de la boîte.
             val (target, blocked) = resolveTarget(t, allowTap = !outsideDialogView(t), forToggle = true, boundary = consentDialog)
             if (target == null && blocked == null && !t.isVisibleToUser) {
@@ -1703,6 +1711,135 @@ class ScreenAnalyzer(private val rules: Rules, private val guard: SafetyGuard = 
     }
 
     /**
+     * Sens d'un texte placé près d'un interrupteur (voir [necessity]). [HEADING] : « Nécessaires ». [ALWAYS_ON] :
+     * « Toujours actif ». [BADGE] : « Requis », « Obligatoire ». [OPTIONAL] : nom d'une finalité facultative, et rien
+     * d'autre. [NEUTRAL] : état, compteur ou lien. [EXPLANATION] : « Ces cookies… ». [OTHER] : tout le reste.
+     */
+    private enum class RowText { HEADING, ALWAYS_ON, BADGE, OPTIONAL, NEUTRAL, EXPLANATION, OTHER }
+
+    private class RowItem(val node: UiNode, val canon: String, val kind: RowText) {
+        val isMention get() = kind == RowText.HEADING || kind == RowText.ALWAYS_ON || kind == RowText.BADGE
+        val isTitle get() = kind == RowText.OPTIONAL || kind == RowText.OTHER
+    }
+
+    private fun rowItem(n: UiNode, canon: String, toggle: UiNode, sharedLabels: Set<String>): RowItem {
+        val words = canon.split(' ')
+        val namesOptional = namesOptionalPurpose(canon)
+        fun has(p: String) = canon == p || (!toggle.isEnabled && TextNormalizer.containsPhrase(canon, p))
+        val kind = when {
+            isNecessaryHeading(canon) -> RowText.HEADING
+            // « Activer les cookies nécessaires », écrit sur l'interrupteur lui-même.
+            n === toggle && isNecessaryHeading(words.filter { it !in TOGGLE_LABEL_VERBS }.joinToString(" ")) -> RowText.HEADING
+            canon == "mesure" || NOT_NECESSARY.any { TextNormalizer.containsPhrase(canon, it) } ||
+                (namesOptional && words.all { it in OPTIONAL_PURPOSE_WORDS || it in PURPOSE_FILLERS }) -> RowText.OPTIONAL
+            // Interrupteur grisé : la mention peut être dans une phrase (« Toujours actif : ces cookies… »), mais
+            // « Consentement requis » n'en est jamais une.
+            words.any { it.startsWith("consent") || it.startsWith("einwillig") } -> RowText.OTHER
+            rules.alwaysActive.any { p -> ALWAYS_ON_PREFIXES.any { p.startsWith(it) } && has(p) } -> RowText.ALWAYS_ON
+            rules.alwaysActive.any(::has) -> RowText.BADGE
+            canon in rules.checkedStates || canon in rules.uncheckedStates || canon in ROW_LINK_TEXTS || ROW_COUNT.matches(canon) -> RowText.NEUTRAL
+            // Libellé propre sans information : le même sur plusieurs interrupteurs, ou « Switch label ».
+            n === toggle && (canon in sharedLabels || canon in GENERIC_TOGGLE_LABELS) -> RowText.NEUTRAL
+            words[0] in EXPLANATION_STARTS && !namesOptional -> RowText.EXPLANATION
+            else -> RowText.OTHER
+        }
+        return RowItem(n, canon, kind)
+    }
+
+    /** [NECESSARY] : à laisser activé. [OPTIONAL] : à décocher. [DOUBTFUL] : ne pas y toucher ; il reste compté activé. */
+    private enum class Necessity { NECESSARY, OPTIONAL, DOUBTFUL }
+
+    /**
+     * L'interrupteur est-il celui d'une catégorie obligatoire ? On part de lui et on élargit, sans dépasser [row],
+     * jusqu'au premier bloc qui contient une mention (« Nécessaires », « Toujours actif », « Requis »). Sans mention,
+     * il est facultatif. Avec une mention, tout ce qui n'est pas clair est [Necessity.DOUBTFUL] :
+     * - facultatif : son propre libellé est le nom d'une finalité facultative ; ou c'est le titre le plus proche avant
+     *   lui, dans un bloc plus petit, ou après une mention dans une liste sans cartes ;
+     * - obligatoire : aucun autre titre dans le bloc ; ou un seul, qui porte « Toujours actif » ; ou, si la mention est
+     *   le premier titre du bloc, quand la ligne est une carte parmi d'autres ([inCard] : la liste a un interrupteur
+     *   par carte) ou le panneau d'un onglet de ce nom, sans titre plus proche ; ou quand la mention est juste avant lui et que rien ne le suit.
+     * Les onglets ([tabNodes]) sont ignorés, sauf l'onglet sélectionné, qui ne permet que le doute.
+     */
+    private fun necessity(
+        toggle: UiNode,
+        row: UiNode,
+        inCard: Boolean,
+        canonTexts: Map<UiNode, List<String>>,
+        sharedLabels: Set<String>,
+        tabNodes: Set<UiNode>,
+        tabLabels: Set<String>,
+    ): Necessity {
+        var inner: UiNode? = null // bloc précédent, plus petit et sans mention
+        var block = toggle
+        while (true) {
+            val items = block.walk().filter { it !in tabNodes || it.isSelected }
+                .flatMap { n -> canonTexts[n].orEmpty().asSequence().filter { it.isNotEmpty() }.map { rowItem(n, it, toggle, sharedLabels) } }
+                .toList()
+            if (items.any { it.isMention }) return necessityOf(toggle, block, inner, inCard, items, tabNodes, tabLabels)
+            if (block === row) return Necessity.OPTIONAL
+            inner = block
+            block = block.parent ?: return Necessity.OPTIONAL
+        }
+    }
+
+    private fun necessityOf(
+        toggle: UiNode, block: UiNode, inner: UiNode?, inCard: Boolean, items: List<RowItem>, tabNodes: Set<UiNode>, tabLabels: Set<String>,
+    ): Necessity {
+        val order = java.util.IdentityHashMap<UiNode, Int>()
+        block.walk().forEachIndexed { i, n -> order[n] = i }
+        val at = order.getValue(toggle)
+        fun closer(i: RowItem) = inner != null && (i.node === inner || i.node.isDescendantOf(inner))
+        val own = items.filter { it.node === toggle }
+        val before = items.filter { order.getValue(it.node) < at }.asReversed() // du plus proche au plus loin
+        val after = items.filter { order.getValue(it.node) > at }
+        val ownTitle = own.any { it.isTitle }
+
+        // 1. Facultatif : son propre libellé, sinon le titre le plus proche avant lui.
+        if (own.any { it.kind == RowText.OPTIONAL }) return Necessity.OPTIONAL
+        if (!ownTitle) {
+            val title = before.firstOrNull { it.isMention || it.kind == RowText.OPTIONAL || (it.isTitle && !isDescription(it)) }
+            // Hors du bloc de l'interrupteur, on ne conclut pas : dans une carte « Nécessaires », « Mesure d'audience »
+            // peut être un sous-titre ; un nom cliquable peut être un onglet ; sans mention avant lui, le nom peut
+            // être celui de la ligne au-dessus.
+            if (title?.kind == RowText.OPTIONAL) {
+                val afterMention = before.dropWhile { it !== title }.any { it.isMention }
+                if (closer(title) || (!inCard && !title.node.isClickable && afterMention)) return Necessity.OPTIONAL
+            }
+        }
+        val mentions = items.filter { it.isMention }
+        if (mentions.all { it.node in tabNodes }) return Necessity.DOUBTFUL
+
+        // 2. Obligatoire : aucun autre titre.
+        val titles = items.filter { it.isTitle }
+        if (titles.isEmpty()) return Necessity.NECESSARY
+        // Un seul titre, qui porte la mention (« Langue du site », « Toujours actif »).
+        val first = items.first { it.isTitle || it.kind == RowText.EXPLANATION }
+        val onlyTitle = first.isTitle && titles.all { it.canon == first.canon }
+        val ownBadge = mentions.any { m ->
+            m.kind == RowText.ALWAYS_ON || (m.kind == RowText.BADGE && !m.node.isClickable && order.getValue(first.node) <= order.getValue(m.node) && (closer(first) == closer(m) || first.node === toggle))
+        }
+        if (onlyTitle && ownBadge && mentions.none { it.kind == RowText.HEADING }) return Necessity.NECESSARY
+        // Son libellé doit être celui de la carte (« Cookies techniques », « Toujours actif », description).
+        val ownIsCardTitle = first.isTitle && own.any { o -> items.any { it.node !== toggle && it.canon == o.canon && it.canon == first.canon } }
+        if (ownTitle && !(ownIsCardTitle && mentions.all { it.kind == RowText.ALWAYS_ON })) return Necessity.DOUBTFUL
+        // « Vos cookies », « Nécessaires », « Vidéos » : la mention n'est pas le titre de tout le bloc.
+        val leads = items.first { it.isMention || it.isTitle }.isMention || mentions.any { it.kind != RowText.HEADING }
+        if (!leads) return Necessity.DOUBTFUL
+        // Carte d'une liste où chaque carte a son interrupteur, ou panneau d'un onglet qui porte ce titre et aucun autre
+        // nom d'onglet : ses textes parlent tous de lui.
+        val tabPanel = mentions.any { it.node !in tabNodes && it.canon in tabLabels } && titles.none { it.canon in tabLabels }
+        if ((inCard || tabPanel) && titles.none { (it.node !== toggle && closer(it)) || it.kind == RowText.OPTIONAL }) return Necessity.NECESSARY
+        // Mention juste avant l'interrupteur, et aucun titre après.
+        val previous = before.firstOrNull { it.kind != RowText.NEUTRAL && it.kind != RowText.EXPLANATION }
+        if (previous?.isMention == true && after.none { it.isTitle }) return Necessity.NECESSARY
+        return Necessity.DOUBTFUL
+    }
+
+    /** Un long texte ou une phrase décrit la ligne : il n'arrête pas la recherche du titre au-dessus. */
+    private fun isDescription(i: RowItem): Boolean = TextNormalizer.wordCount(i.canon) > MAX_ROW_TITLE_WORDS ||
+        (i.node.text ?: i.node.contentDescription).orEmpty().trim().endsWith(".")
+
+    /**
      * Libellé de l'élément auquel appartient un interrupteur (nom de la finalité ou du fournisseur) :
      * textes du plus proche ancêtre (5 niveaux max) qui en contient, hors interrupteurs et hors
      * libellés génériques répétés. Sert à suivre chaque interrupteur d'un instantané à l'autre.
@@ -1816,6 +1953,36 @@ class ScreenAnalyzer(private val rules: Rules, private val guard: SafetyGuard = 
             "cookie categories", "categories de cookies", "categories des cookies", "categories de traceurs",
             "cookie kategorien", "categorias de cookies", "categorie di cookie",
         )
+        /** Au-delà, un texte près d'un interrupteur est lu comme une description (forme canonique). */
+        const val MAX_ROW_TITLE_WORDS = 12
+        /** Mentions « Toujours actif » : un état, jamais le nom d'une catégorie. */
+        val ALWAYS_ON_PREFIXES = listOf("toujours ", "always ")
+        /** Compteur d'une ligne (« 17 », « 17 cookies ») : pas un titre. « 750 partenaires » en est un. */
+        val ROW_COUNT = Regex("^\\d+( (cookies?|traceurs?))?$")
+        /** Premier mot d'une phrase qui explique le titre au-dessus (« Ces cookies permettent… »). */
+        val EXPLANATION_STARTS = setOf("ces", "ils", "elles", "cela", "these", "they", "diese", "estas", "estos")
+        /** Liens d'une ligne de réglage, jamais pris pour son titre (forme canonique). */
+        val ROW_LINK_TEXTS = setOf(
+            "en savoir plus", "voir plus", "plus d informations", "afficher les details", "voir les details", "details",
+            "learn more", "read more", "more information", "show details", "view details", "cookie details",
+            "mehr erfahren", "details anzeigen", "mas informacion", "ver detalles",
+        )
+        /** Libellés d'interrupteur qui ne disent rien de la catégorie (forme canonique). */
+        val GENERIC_TOGGLE_LABELS = setOf("switch", "switch label", "checkbox label", "label", "toggle", "interrupteur")
+        /** Mots d'un libellé d'interrupteur autour du nom de la catégorie (forme canonique). */
+        val TOGGLE_LABEL_VERBS = setOf("activer", "desactiver", "enable", "disable", "toggle", "switch", "les", "the")
+        /** « Cookies non essentiels », « Facultatifs » (forme canonique). */
+        val NOT_NECESSARY = listOf(
+            "non essentiels", "non essentiel", "non necessaires", "non necessaire", "non essential", "non necessary",
+            "facultatif", "facultatifs", "optionnel", "optionnels", "optional", "nicht notwendige", "nicht notwendig",
+        )
+        /** Mots qui peuvent accompagner le nom d'une finalité sans en changer le sens (« Cookies de mesure d'audience »). */
+        val PURPOSE_FILLERS = setOf(
+            "cookies", "cookie", "traceurs", "de", "des", "du", "d", "la", "le", "les", "l", "et", "ou", "a", "mesure",
+            "ciblee", "ciblees", "personnalisee", "personnalisees", "reseaux", "medias", "media", "the", "of", "for", "and",
+            "or", "personalised", "personalized", "targeted", "measurement", "networks", "und", "fur", "von", "y", "o", "para",
+            "redes", "sociales",
+        )
         /** Un onglet de catégorie porte un titre court (« Cookies marketing de Blizzard et de ses affiliés »). */
         const val MAX_CATEGORY_TAB_WORDS = 12
 
@@ -1841,7 +2008,27 @@ class ScreenAnalyzer(private val rules: Rules, private val guard: SafetyGuard = 
             "declin", "deactiv", "unsubscr", "ablehn", "verweiger", "widersp", "abmeld", "rechaz", "rifiut",
             // Relecture sécurité du 13/12 : « Autorisez-vous l'arrêt du suivi ? » : « Non » garderait le suivi.
             "arret", "cess",
+            // Commit du 12/12 retrouvé (relecture sécurité, PR 40) : « Révoquer », « Limiter », « Restreindre »,
+            // « Se désinscrire », « Pas d'accord » : « Non » y garderait les cookies.
+            "revoqu", "revoc", "revok", "restrei", "restrict", "desinscri", "disagre", "desaccord", "widerruf",
+            // Relecture CodeRabbit (PR 51) : seulement le verbe « limiter » (« Acceptez-vous de limiter… ? »), jamais
+            // l'adjectif « limité » / « limited » (« Do you allow limited personalised ads? » est une vraie demande).
+            "limiter", "limitez", "limitons", "limitar", "limiting", "limitation", "limitacion", "einschrank", "beschrank",
+            // Demande du 27/12 : le verbe « réduire », jamais l'adjectif « réduite » / « reduced ». (« Restreindre » : « restrei ».)
+            "reduir", "reduis", "reduction", "reducing", "reducir", "reduccion", "reduzieren",
         )
+
+        /**
+         * Mots entiers (et non débuts de mots) d'une question sur un refus : « Do you agree to limit tracking? »,
+         * « Acceptez-vous que le site limite le suivi ? ». Jamais « limitée » : simple adjectif. « Réduit » peut être
+         * l'un ou l'autre : dans le doute, aucun choix.
+         */
+        val YES_NO_NEGATIVE_EXACT_WORDS = setOf(
+            "limit", "limits", "limite", "limitent", "limitiez", "limitions", "reduit", "reduce", "reduces",
+        )
+
+        /** « sans limite(s) » (forme canonique) : renforce la demande, ne l'inverse pas. */
+        val YES_NO_WITHOUT_LIMIT = Regex("\\bsans limites?\\b")
 
         /** Liens d'une ligne de choix, jamais lus comme la question (forme canonique). */
         val YES_NO_LINK_TEXTS = setOf(
@@ -1970,3 +2157,15 @@ private val NECESSARY_HEADING = Regex(
 
 /** Vrai si le texte (forme canonique) est exactement le titre d'une catégorie « Nécessaires ». */
 internal fun isNecessaryHeading(canon: String): Boolean = NECESSARY_HEADING.matches(canon)
+
+/** Mots (entiers) d'une finalité facultative, forme canonique. */
+private val OPTIONAL_PURPOSE_WORDS = setOf(
+    "publicite", "publicites", "publicitaire", "publicitaires", "marketing", "statistique", "statistiques", "audience",
+    "performance", "performances", "analytique", "analytiques", "analyse", "ciblage", "personnalisation", "profilage",
+    "reciblage", "advertising", "advertisement", "ads", "targeting", "statistics", "statistical", "analytics",
+    "analytical", "personalisation", "personalization", "profiling", "werbung", "werbe", "statistik", "statistiken",
+    "publicidad", "publicitarias", "estadisticas", "analiticas", "rendimiento", "sociaux", "social",
+)
+
+/** Le texte (forme canonique) contient le nom d'une finalité facultative : « Cookies publicitaires », « Marketing ». */
+internal fun namesOptionalPurpose(canon: String): Boolean = canon.split(' ').any { it in OPTIONAL_PURPOSE_WORDS }

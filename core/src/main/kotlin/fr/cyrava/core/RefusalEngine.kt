@@ -443,13 +443,24 @@ class RefusalEngine(
      * Arrêt d'urgence (ou intervention de l'utilisateur) : termine la session en cours comme
      * « interrompue » et n'agit plus sur cette fenêtre pendant le délai de grace d'échec.
      */
-    fun abort(reason: String): Outcome? {
+    fun abort(reason: String, withDiagnostic: Boolean = false, userTakeover: Boolean = false): Outcome? {
         val s = session ?: return null
         val a = lastAnalysis ?: return null
-        val outcome = (finish(s, a, success = false, reason = reason, diagnostic = false, interrupted = true) as Step.Done).outcome
+        // [withDiagnostic] : pause de l'utilisateur en pleine session (12/12) ; le diagnostic montre ce que CYRAVA
+        // croyait traiter (par exemple une page entière prise pour une fenêtre de cookies).
+        val outcome = (finish(s, a, success = false, reason = reason, diagnostic = withDiagnostic, interrupted = true) as Step.Done).outcome
         // Aucune nouvelle action sur cette appli pendant le délai de grâce, quelle que soit la page affichée.
-        cooldowns[s.packageName] = (clock() + limits.failureCooldownMs) to setOf(ANY_WINDOW)
-        stoppedApps.add(s.packageName)
+        // Reprise en main (12/12) : seules les fenêtres déjà vues sont mises de côté, jamais toute l'appli : dans un
+        // navigateur, bloquer toute l'appli couperait CYRAVA sur tous les sites à cause d'un geste (relecture sécurité).
+        // Relecture sécurité du 23/12 : 10 minutes (et non 20 s), sinon CYRAVA revenait sur la même fenêtre aussitôt.
+        // Une reprise en main n'est pas un arrêt : « Oublier les fenêtres déjà traitées » efface cette pause.
+        if (userTakeover) {
+            cooldowns[s.packageName] = (clock() + limits.failureCooldownMs) to s.seenKeys.toSet()
+            stoppedApps.remove(s.packageName)
+        } else {
+            cooldowns[s.packageName] = (clock() + limits.failureCooldownMs) to setOf(ANY_WINDOW)
+            stoppedApps.add(s.packageName)
+        }
         return outcome
     }
 
@@ -633,6 +644,13 @@ class RefusalEngine(
                 // un interrupteur visible est encore activé : le site enregistrerait une acceptation.
                 val acceptSelected = a.buttons(ButtonKind.ACCEPT).any { it.isRadio && it.selected == true && it.labelNode.isVisibleToUser }
                 val visibleOn = a.checkedToggles.any { it.node.isVisibleToUser }
+                // Audit du 27/12 (A3) : un interrupteur lu activé HORS de l'écran, ou d'état inconnu, compte aussi
+                // (sauf « toujours actif ») : le site l'enregistrerait peut-être accepté.
+                val doubtfulToggle = a.toggleStates.any { (sig, state) -> state != false && sig !in a.keptOnToggles }
+                // Même règle pour un « Autoriser » sélectionné, ou un « Bloquer » pas vu sélectionné, hors de l'écran.
+                val doubtfulRadio = unknownRadioChecked(a, onlyVisible = false) ||
+                    a.buttons(ButtonKind.ACCEPT).any { it.isRadio && it.selected == true } ||
+                    a.buttons(ButtonKind.RADIO_REFUSE).any { !it.isMaster && it.selected != true }
                 // Relecture sécurité : « Autoriser Google Advertising Products » (plus de 2 mots ajoutés)
                 // n'est pas reconnu comme acceptation ; son « Bloquer » non sélectionné, si.
                 val subordinateNotBlocked = a.buttons(ButtonKind.RADIO_REFUSE).any {
@@ -642,6 +660,19 @@ class RefusalEngine(
                     return finish(
                         s, a, success = false,
                         reason = "liste trop longue : un choix encore accepté est visible ; validation laissée à l'utilisateur",
+                        handedOver = true,
+                    )
+                }
+                if (master.selected == true && (doubtfulToggle || doubtfulRadio)) {
+                    // Le site recopie parfois le choix maître avec un peu de retard : relire avant de conclure.
+                    if (s.radioSettleWaits < RADIO_SETTLE_WAITS) {
+                        s.radioSettleWaits++
+                        s.lastProgressAt = now
+                        return Step.Wait(RADIO_SETTLE_STEP_MS)
+                    }
+                    return finish(
+                        s, a, success = false,
+                        reason = "liste trop longue : un choix hors de l'écran ou d'état inconnu n'est pas vu refusé ; validation laissée à l'utilisateur",
                         handedOver = true,
                     )
                 }
@@ -1010,6 +1041,7 @@ class RefusalEngine(
     }
 
     private fun decide(s: Session, a: ScreenAnalysis, now: Long): Step? {
+        noteCategoryShown(s, a)
         val remaining = limits.maxActions - s.actions
         val elapsed = now - s.startedAt
         val outOfActions = remaining <= 2
@@ -1563,7 +1595,97 @@ class RefusalEngine(
      * enregistrerait cette catégorie telle quelle, peut-être activée.
      */
     private fun categoriesNotOpened(s: Session, a: ScreenAnalysis): Boolean =
-        s.skippedCategories.isNotEmpty() || a.categoryTabs.any { it.label !in s.visitedCategories }
+        s.skippedCategories.isNotEmpty() || a.categoryTabs.any { it.label !in s.visitedCategories } || lastCategoryNotShown(s, a)
+
+    /** Audit du 27/12 (A2) : le dernier onglet touché n'a pas été vu s'afficher (voir [noteCategoryShown]). */
+    private fun lastCategoryNotShown(s: Session, a: ScreenAnalysis): Boolean {
+        val last = s.lastCategory ?: return false
+        return last !in s.shownCategories && a.categoryTabs.any { it.label == last }
+    }
+
+    /**
+     * Audit du 27/12 (A2) : un clic sur un onglet ne prouve pas que sa catégorie est affichée. Elle est notée vue :
+     * - si un nouvel interrupteur est apparu depuis le clic (un interrupteur seulement déplacé ou renommé autour ne compte pas) ;
+     * - ou si le nom de l'onglet est apparu dans le panneau ; ou, sauf quand le site annonce un AUTRE onglet
+     *   sélectionné, s'il est écrit plus souvent que ceux des autres onglets (catégorie déjà affichée avant le clic) ;
+     * - ou, sans aucun choix affiché, si un nouveau texte est apparu. Sans choix, le panneau doit en plus rester le même
+     *   pendant [CATEGORY_STILL_READS] relectures : l'interrupteur arrive parfois après le titre.
+     * Un panneau vide ou « Chargement… » ne prouve rien, ni une catégorie facultative (« Publicité ») sans aucun choix.
+     */
+    private fun noteCategoryShown(s: Session, a: ScreenAnalysis) {
+        val before = s.panelAtCategoryClick ?: return
+        followRenamedCategory(s, a)
+        val last = s.lastCategory ?: return
+        if (last in s.shownCategories || a.categoryTabs.none { it.label == last }) return
+        val names = s.lastCategoryNames
+        val now = categoryPanel(a)
+        if (now.texts.keys.any { t -> TextNormalizer.wordCount(t) <= 4 && LOADING_TEXTS.any { TextNormalizer.containsPhrase(t, it) } }) return
+        // Nouvel interrupteur : un libellé propre jamais vu, ou un choix activé alors que tous étaient désactivés. La
+        // signature entière ne suffit pas : elle contient les textes voisins, qu'un simple message peut changer.
+        fun ownLabel(sig: String) = sig.substringAfter('|').substringBefore('|')
+        val oldLabels = before.toggles.keys.mapTo(HashSet(), ::ownLabel)
+        if (now.toggles.keys.any { ownLabel(it).isNotEmpty() && ownLabel(it) !in oldLabels } || (now.activeChoice && !before.activeChoice)) {
+            s.shownCategories.add(last)
+            return
+        }
+        val otherSelected = a.categoryTabs.any { it.selected == true } && a.categoryTabs.none { it.label == last && it.selected == true }
+        fun CategoryPanel.written() = names.sumOf { texts[it] ?: 0 }
+        val labels = a.categoryTabs.mapTo(HashSet()) { it.label }
+        val others = now.texts.filterKeys { it in labels && it !in names }.values.maxOrNull() ?: 0
+        val backToFirst = last == s.categoryToRetry && now == s.firstCategoryPanel && now != before
+        val named = now.written() > before.written() || (!otherSelected && (now.written() > others || backToFirst))
+        val proof = named || (!otherSelected && (now.texts.keys - before.texts.keys).isNotEmpty())
+        if (!proof) {
+            s.categoryStill = null
+            return
+        }
+        s.categoryStillReads = if (now == s.categoryStill) s.categoryStillReads + 1 else 0
+        s.categoryStill = now
+        // Les choix affichés sont encore ceux d'avant le clic : seul le nom de l'onglet prouve qu'ils sont les siens.
+        val hasChoice = now.toggles.isNotEmpty() || a.buttons(ButtonKind.RADIO_REFUSE).isNotEmpty()
+        val empty = !hasChoice && s.categoryStillReads >= CATEGORY_STILL_READS && names.none(::namesOptionalPurpose)
+        if ((hasChoice && named) || empty) s.shownCategories.add(last)
+    }
+
+    /**
+     * L'onglet touché a changé de nom (« Publicité » → « Publicité, ouvert ») : même place, un nom contient l'autre, et
+     * les autres onglets sont toujours là. C'est lui, pas une catégorie de plus ; il reste à prouver qu'elle s'affiche.
+     */
+    private fun followRenamedCategory(s: Session, a: ScreenAnalysis) {
+        val last = s.lastCategory ?: return
+        val old = s.categoryTabsAtClick
+        val new = a.categoryTabs.map { it.label }
+        if (new.size != old.size || last in new) return
+        // « Publicité 1 actif » → « Publicité 0 actif » : même onglet, son compteur a changé.
+        fun noCount(x: String) = x.split(' ').joinToString(" ") { w -> if (w.all(Char::isDigit)) "0" else w }
+        fun same(x: String, y: String) = noCount(x) == noCount(y) || TextNormalizer.containsPhrase(x, y) || TextNormalizer.containsPhrase(y, x)
+        if (!old.indices.all { same(old[it], new[it]) }) return
+        val renamed = new[old.indexOf(last).takeIf { it >= 0 } ?: return]
+        if (renamed in old || renamed in s.visitedCategories) return
+        s.visitedCategories.add(renamed)
+        s.lastCategoryNames.add(renamed)
+        if (last in s.shownCategories) s.shownCategories.add(renamed)
+        s.categoryTabsAtClick = new
+        s.lastCategory = renamed
+    }
+
+    /**
+     * Ce que montre le panneau des catégories, sans les onglets : textes (et combien de fois), interrupteurs, et si l'un
+     * d'eux est activé ou d'état inconnu (hors « toujours actif »).
+     */
+    private data class CategoryPanel(val texts: Map<String, Int>, val toggles: Map<String, Boolean?>, val activeChoice: Boolean)
+
+    private fun categoryPanel(a: ScreenAnalysis): CategoryPanel {
+        val tabs = java.util.Collections.newSetFromMap(java.util.IdentityHashMap<UiNode, Boolean>())
+        a.categoryTabs.forEach { t -> t.labelNode.walk().forEach { tabs.add(it) } }
+        val texts = HashMap<String, Int>()
+        for (n in (a.panelRoot ?: a.root).walk()) {
+            if (n in tabs || n.isCheckable || !n.isVisibleToUser) continue
+            val canon = TextNormalizer.canonical((n.text ?: n.contentDescription).orEmpty())
+            if (canon.isNotEmpty()) texts.merge(canon, 1, Int::plus)
+        }
+        return CategoryPanel(texts, a.toggleStates.toMap(), a.toggleStates.any { (sig, on) -> on != false && sig !in a.keptOnToggles })
+    }
 
     /** Onglets de catégories utilisables (garde-fou et filtre de navigation passés) pas encore ouverts. */
     private fun unvisitedCategories(s: Session, a: ScreenAnalysis): List<ButtonCandidate> =
@@ -1578,15 +1700,35 @@ class RefusalEngine(
      * s'afficher (un interrupteur pas encore dessiné ne doit pas être sauté).
      */
     private fun categoryStep(s: Session, a: ScreenAnalysis): Step? {
-        if (a.categoryTabs.isEmpty() || s.categoryClicks >= MAX_CATEGORY_TABS) return null
+        if (a.categoryTabs.isEmpty()) return null
         val shown = a.categoryTabs.filter { it.selected == true }
+        if (lastCategoryNotShown(s, a)) {
+            // Onglet peut-être lent : quelques relectures, sans rien cliquer, un peu plus si quelque chose s'affiche.
+            if (s.categoryShowWaits < RADIO_SETTLE_WAITS || (s.categoryStill != null && s.categoryShowWaits < MAX_CATEGORY_WAITS)) {
+                s.categoryShowWaits++
+                return Step.Wait(RADIO_SETTLE_STEP_MS)
+            }
+            val last = s.lastCategory!!
+            if (s.categoryClicks == 1 && shown.isEmpty() && a.categoryTabs.size > 1) {
+                // Premier onglet touché, sans onglet annoncé sélectionné : sa catégorie était peut-être déjà affichée.
+                // Il est touché de nouveau après les autres ; s'il ne change toujours rien, la catégorie reste non vue.
+                s.categoryToRetry = last
+                s.visitedCategories.remove(last)
+                a.categoryTabs.firstOrNull { it.label == last }?.let { s.noEffect.remove(it.key) }
+            } else {
+                s.skippedCategories.add(last)
+            }
+            s.lastCategory = null
+        }
+        if (s.categoryClicks >= MAX_CATEGORY_TABS) return null
         val justOpened = shown.any { it.label == s.lastCategory }
         if (justOpened && a.toggleStates.isEmpty() && !s.categoryWaited) {
             s.categoryWaited = true
             return Step.Wait(limits.waitAfterClickMs)
         }
-        shown.forEach { s.visitedCategories.add(it.label) }
-        val next = unvisitedCategories(s, a).firstOrNull() ?: return null
+        // Avant tout clic, l'onglet annoncé sélectionné est celui affiché. Ensuite, seul un onglet touché puis vu compte.
+        if (s.categoryClicks == 0) shown.forEach { s.visitedCategories.add(it.label) }
+        val next = unvisitedCategories(s, a).minByOrNull { if (it.label == s.categoryToRetry) 1 else 0 } ?: return null
         if (next.target == null || !next.labelNode.isVisibleToUser) {
             // Onglet sous l'écran : l'amener à l'écran (un défilement, pas un clic), une seule fois.
             if (!s.revealedCategories.add(next.label)) {
@@ -1600,6 +1742,13 @@ class RefusalEngine(
         s.visitedCategories.add(next.label)
         s.lastCategory = next.label
         s.categoryWaited = false
+        s.categoryShowWaits = 0
+        s.categoryStill = null
+        s.panelAtCategoryClick = categoryPanel(a)
+        if (s.firstCategoryPanel == null) s.firstCategoryPanel = s.panelAtCategoryClick
+        s.categoryTabsAtClick = a.categoryTabs.map { it.label }
+        s.lastCategoryNames.clear()
+        s.lastCategoryNames.add(next.label)
         s.categoryClicks++
         s.method = s.method ?: RefusalMethod.OPTIONS
         return click(s, a, next, closing = false, "catégorie : « ${next.label} »")
@@ -1619,11 +1768,11 @@ class RefusalEngine(
         }.sortedBy { if (it.node.isVisibleToUser) 0 else 1 }
 
     /** Un bouton radio visible et coché du panneau n'est pas un choix de refus reconnu. */
-    private fun unknownRadioChecked(a: ScreenAnalysis): Boolean {
+    private fun unknownRadioChecked(a: ScreenAnalysis, onlyVisible: Boolean = true): Boolean {
         val panel = a.panelRoot ?: return false
         val refusalRadios = a.buttons(ButtonKind.RADIO_REFUSE).mapTo(HashSet()) { it.labelNode }
         return panel.walk().any {
-            it.className.contains("RadioButton", ignoreCase = true) && it.isChecked && it.isVisibleToUser && it !in refusalRadios
+            it.className.contains("RadioButton", ignoreCase = true) && it.isChecked && (it.isVisibleToUser || !onlyVisible) && it !in refusalRadios
         }
     }
 
@@ -1979,6 +2128,22 @@ class RefusalEngine(
      * Il reste plafonné par page ([MAX_SCROLLS_PER_PAGE]), par session ([MAX_TOTAL_SCROLLS]) et par le délai.
      */
     private fun scrollAct(s: Session, a: ScreenAnalysis, op: Op, description: String): Step {
+        // Page GitHub de la PR 40 (12/12) : CYRAVA a fait défiler la page sans fin, jusqu'à la pause. Deux plafonds
+        // ne dépendent pas de ce que la page affiche :
+        // 1. Page entière dans un navigateur (pas une fenêtre à part) : quelques défilements au plus (assez pour
+        //    atteindre un « Tout refuser » plus bas, comme sur la page de consentement de Google).
+        //    Seulement sans identifiant de plateforme : des préférences Didomi en plein écran couvrent aussi toute la page
+        //    et peuvent demander des dizaines de défilements (relecture sécurité).
+        if (a.pageWide && !a.hasPlatformIdHint) {
+            if (s.pageWideScrolls >= MAX_PAGE_WIDE_SCROLLS) {
+                return finish(s, a, false, "page entière défilée $MAX_PAGE_WIDE_SCROLLS fois sans fenêtre de cookies à part : arrêt")
+            }
+            s.pageWideScrolls++
+        }
+        // 2. Défilements « à l'aveugle » : aucun clic, aucun interrupteur ni choix radio vu depuis le début.
+        if (s.totalScrolls >= MAX_BLIND_SCROLLS && s.actions == 0 && s.seenToggles.isEmpty() && s.radioSeen.isEmpty()) {
+            return finish(s, a, false, "$MAX_BLIND_SCROLLS défilements sans aucun choix trouvé : arrêt")
+        }
         s.totalScrolls++
         return act(s, a, listOf(op), PendingOp.Scroll, description, countsAsAction = false)
     }
@@ -2205,6 +2370,9 @@ class RefusalEngine(
             // Relecture du 27/11 : un choix « Refuser » / « Non » cliqué sans état lisible n'est jamais vérifié.
             success && (togglesObservedOff || radioObservedSelected) &&
                 (!verification.canClaimVerified || s.unreadableChoices > 0) -> OutcomeStatus.PARTIAL
+            // Audit du 27/12 (B1) : fenêtre fermée après un bouton de refus du site (« Tout désactiver », « Tout refuser »…),
+            // sans « Enregistrer » ensuite : les interrupteurs ont été vus éteints, mais rien ne montre que ce choix est gardé.
+            success && s.closedByRefusal -> OutcomeStatus.UNVERIFIED
             success && (togglesObservedOff || radioObservedSelected) -> OutcomeStatus.OPTIONS_SUCCESS
             // Clic de refus puis fermeture : la disparition de la fenêtre ne prouve pas l'enregistrement.
             success -> OutcomeStatus.UNVERIFIED
@@ -2401,6 +2569,9 @@ class RefusalEngine(
         /** Défilements de toute la session (plafond anti-boucle, les défilements ne comptant pas comme actions). */
         var totalScrolls = 0
 
+        /** Défilements faits alors que le panneau retenu était la page entière d'un navigateur (12/12). */
+        var pageWideScrolls = 0
+
         /** Choix connus (interrupteurs + radios) au dernier défilement, et défilements sans nouveau choix. */
         var choicesAtLastScroll = -1
         var scrollsWithoutNews = 0
@@ -2448,6 +2619,20 @@ class RefusalEngine(
         val visitedCategories = HashSet<String>()
         val revealedCategories = HashSet<String>()
         val skippedCategories = HashSet<String>()
+        /** Onglets touchés dont la catégorie a été vue affichée (audit du 27/12, A2, voir [noteCategoryShown]). */
+        val shownCategories = HashSet<String>()
+        var categoryShowWaits = 0
+        /** Panneau sans interrupteur vu après le clic, et combien de fois il a été relu identique. */
+        var categoryStill: CategoryPanel? = null
+        var categoryStillReads = 0
+        /** Premier onglet touché sans effet visible, à toucher de nouveau après les autres ; et panneau avant tout clic. */
+        var categoryToRetry: String? = null
+        var firstCategoryPanel: CategoryPanel? = null
+        /** Panneau affiché au moment du dernier clic sur un onglet. */
+        var panelAtCategoryClick: CategoryPanel? = null
+        /** Noms des onglets, dans l'ordre, au moment de ce clic ; et noms successifs de l'onglet touché. */
+        var categoryTabsAtClick: List<String> = emptyList()
+        val lastCategoryNames = HashSet<String>()
         var lastCategory: String? = null
         var categoryWaited = false
         var categoryClicks = 0
@@ -2507,6 +2692,10 @@ class RefusalEngine(
         const val MAX_TOTAL_SCROLLS = 400
         /** Défilements de suite sans aucun nouveau choix avant d'arrêter de défiler. */
         const val MAX_SCROLLS_WITHOUT_NEWS = 15
+        /** Page entière d'un navigateur (12/12, page GitHub de la PR 40) : défilements au plus par session. */
+        const val MAX_PAGE_WIDE_SCROLLS = 10
+        /** Défilements au plus sans aucun clic ni aucun choix vu (12/12). */
+        const val MAX_BLIND_SCROLLS = 20
         const val MAX_TOGGLES_PER_STEP = 80
         /** Sans aucun changement à l'écran pendant ce temps, la session s'arrête. */
         const val STALL_MS = 12_000L
@@ -2520,6 +2709,13 @@ class RefusalEngine(
         const val RADIO_SETTLE_WAITS = 4
         const val PLATFORM_DIDOMI = "Didomi"
         const val RADIO_SETTLE_STEP_MS = 400L
+        /** Relectures identiques exigées d'une catégorie sans interrupteur, et attentes au plus par onglet. */
+        const val CATEGORY_STILL_READS = 2
+        const val MAX_CATEGORY_WAITS = 8
+        /** Texte court d'un panneau pas encore rempli (forme canonique). */
+        val LOADING_TEXTS = setOf(
+            "chargement", "loading", "please wait", "veuillez patienter", "wird geladen", "laden", "cargando",
+        )
         /** Durée pendant laquelle les préférences d'une fenêtre restent jugées inutilisables (07/12). */
         const val PREFS_MEMORY_MS = 10 * 60_000L
         /** Idem pour une appli dont la fenêtre s'est perdue à l'ouverture des options (07/12). */
