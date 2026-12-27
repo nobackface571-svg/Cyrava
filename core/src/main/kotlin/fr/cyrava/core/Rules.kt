@@ -111,7 +111,10 @@ data class Rules(
     private fun isIndeterminateDescription(canon: String): Boolean =
         listOf(
             "partially checked", "partially selected", "mixed", "partiellement coche",
-            "non specifie", "non specifiee", "unspecified", "not specified",
+            "non specifie", "non specifiee", "non defini", "non definie", "unspecified", "not specified", "undefined",
+            "neutre", "neutral", "neutro",
+            "no especificado", "sin especificar", "nicht angegeben", "nicht festgelegt", "keine angabe",
+            "non specificato", "nao especificado", "niet opgegeven", "niet gespecificeerd",
         ).any { canon == it || TextNormalizer.containsPhrase(canon, it) }
 
     /** Toutes les formules de refus explicites : seules exceptions au garde-fou. */

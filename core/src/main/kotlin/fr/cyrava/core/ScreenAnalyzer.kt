@@ -213,7 +213,7 @@ class ScreenAnalysis(
      * geste ne doit en sortir. Un balayage reste dans ses bornes, jamais sur toute la fenêtre Android.
      */
     val dialogBounds: Bounds? = null,
-    /** Préférences Didomi affichées par l'appli elle-même, pas dans une page web (voir [DIDOMI_NATIVE_IDS]). */
+    /** Préférences Didomi affichées par l'appli elle-même (voir [DIDOMI_NATIVE_IDS]). */
     val didomiNative: Boolean = false,
 ) {
     /**
@@ -1447,7 +1447,8 @@ class ScreenAnalyzer(private val rules: Rules, private val guard: SafetyGuard = 
 
         // --- Plateforme et empreinte structurelle -------------------------------------------
         val viewIds = nodes.mapNotNull { it.viewId?.lowercase() }
-        // Identifiant Android complet (« appli:id/nom ») exigé : une page web ne peut pas passer pour l'appli.
+        // Identifiant Android complet (« appli:id/nom ») exigé. Une fenêtre prise à tort pour Didomi ne risque rien : la
+        // règle y est plus stricte (jamais « Refuser tout »).
         val didomiNative = viewIds.filter { it.contains(":id/") }.map { it.substringAfterLast('/') }
             .filter { it in DIDOMI_NATIVE_IDS }.toSet().size >= DIDOMI_NATIVE_MIN_IDS
         val platform = if (didomiNative) DIDOMI_NAME else rules.platforms.firstOrNull { p ->
