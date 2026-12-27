@@ -540,6 +540,7 @@ class RefusalEngine(
 
         var s = session
         s?.let {
+            if (a.platform == PLATFORM_DIDOMI) it.didomiSeen = true
             if (a.isConsent) it.seenKeys.add(windowKey(screen.packageName, a))
             it.controlsRecognized = maxOf(it.controlsRecognized, recognizedControlCount(a))
             it.captureTruncated = it.captureTruncated || truncated
@@ -622,7 +623,7 @@ class RefusalEngine(
             // « Faire apparaître » juste avant (voir [revealBeforeClick]) : la même décision est reprise, le clic a lieu.
             if (s.actions == 0 && (s.lastOp == null || s.lastOp == PendingOp.Reveal) && !s.optionsOpened) {
                 val noSiteRejectAll = didomiItemsOnly(s, a)
-                pick(s, a, ButtonKind.REFUSE) { !(noSiteRejectAll && isGlobalRefusal(it)) }?.let { b ->
+                pick(s, a, ButtonKind.REFUSE) { !(noSiteRejectAll && refusesWholeWindow(it)) }?.let { b ->
                     revealBeforeClick(s, a, b)?.let { return it }
                     s.method = RefusalMethod.DIRECT
                     s.truncatedDirectClick = true
@@ -900,7 +901,11 @@ class RefusalEngine(
         // pas encore publiés, il défilait aussitôt et finissait en « défilement impossible » ou en
         // « 26 interrupteur(s) impossibles à lire ». On relit donc l'écran quelques fois avant d'agir.
         // Seulement une attente : rien n'est cliqué, et un interrupteur d'état inconnu n'est toujours jamais touché.
-        if (s.closingClicks == 0 && s.stateWaitMs < STATE_WAIT_MAX_MS && statesNotYetPublished(a)) {
+        // Didomi dans une appli (27/12) : tout doit être décoché avant d'enregistrer, et la liste peut se remplir juste après
+        // l'ouverture. Même attente, plus courte, tant qu'aucun choix n'est affiché.
+        val emptyDidomiList = a.didomiNative && s.stateWaitMs < EMPTY_LIST_WAIT_MAX_MS && a.toggleStates.isEmpty() &&
+            a.buttons(ButtonKind.RADIO_REFUSE).isEmpty() && pairedChoiceRows(a) < 2
+        if (s.closingClicks == 0 && (emptyDidomiList || (s.stateWaitMs < STATE_WAIT_MAX_MS && statesNotYetPublished(a)))) {
             s.stateWaitMs += STATE_WAIT_STEP_MS
             // Une relecture n'est pas un blocage : la session ne doit pas s'arrêter pour « plus rien ne bougeait ».
             s.lastProgressAt = now
@@ -1109,7 +1114,7 @@ class RefusalEngine(
             // Un « Non » (paire « Non | Oui ») ne ferme jamais une fenêtre au premier écran (relecture du 27/11).
             // Didomi (demande du 10/12) : même ici, jamais le « Refuser tout » du site (voir itemsOnly).
             (pick(s, a, ButtonKind.REFUSE) { it.isMaster } ?: pick(s, a, ButtonKind.REFUSE) { it.phrase != "non" || s.optionsOpened })
-                ?.takeUnless { itemsOnly && isGlobalRefusal(it) }
+                ?.takeUnless { itemsOnly && refusesWholeWindow(it) }
         }
         (strongRefusal ?: weakRefusal)?.let { b ->
             // Pourquoi « Tout refuser » plutôt que les préférences (07/12) : écrit dans l'historique pour qu'on
@@ -1903,7 +1908,7 @@ class RefusalEngine(
         return a.buttons(kind).firstOrNull { b ->
             b.target == null && b.hiddenTarget != null && b.blocked == null && b.labelNode.isEnabled &&
                 b.key !in s.doneKeys && (s.noEffect[b.key] ?: 0) < MAX_NO_EFFECT &&
-                NavigationFilter.blockReason(b, settingsOpened) == null && extra(b)
+                NavigationFilter.blockReason(b, settingsOpened) == null && extra(b) && !didomiRefuseAllButton(s, a, b)
         }
     }
 
@@ -1923,7 +1928,7 @@ class RefusalEngine(
             b.target == null && b.hiddenTarget == null && b.stuckTarget != null && b.key in s.stuckFooter &&
                 b.blocked == null && b.labelNode.isEnabled &&
                 b.key !in s.doneKeys && (s.noEffect[b.key] ?: 0) < MAX_NO_EFFECT &&
-                NavigationFilter.blockReason(b, settingsOpened) == null && extra(b)
+                NavigationFilter.blockReason(b, settingsOpened) == null && extra(b) && !didomiRefuseAllButton(s, a, b)
         }
     }
 
@@ -1962,15 +1967,35 @@ class RefusalEngine(
      * grisée) et le premier écran proposait un « Tout refuser » mis en attente. Revenir une fois à ce
      * premier écran ; le refus y sera cliqué sans plus attendre (Consentmanager dans Firefox, 22/11).
      */
-    /** Préférences Didomi avec le refus complet : choix un par un et « Enregistrer », jamais le « Refuser tout » du site. */
+    /**
+     * Préférences Didomi avec le refus complet : choix un par un et « Enregistrer », jamais le « Refuser tout » du site.
+     * Relecture sécurité du 27/12 : Didomi reconnu une fois vaut pour toute la session (la page des partenaires d'une
+     * appli n'a pas ses identifiants), et ses préférences sont reconnues même avec une liste encore vide.
+     */
     private fun didomiItemsOnly(s: Session, a: ScreenAnalysis): Boolean =
-        completeRefusal && (a.platform == PLATFORM_DIDOMI || s.platform == PLATFORM_DIDOMI) &&
-            (s.optionsOpened || s.visitedTabs.isNotEmpty() || s.inSettings(a))
+        completeRefusal && onDidomi(s, a) &&
+            (a.didomiNative || s.optionsOpened || s.visitedTabs.isNotEmpty() || s.inSettings(a))
+
+    private fun onDidomi(s: Session, a: ScreenAnalysis): Boolean =
+        a.platform == PLATFORM_DIDOMI || s.platform == PLATFORM_DIDOMI || s.didomiSeen
+
+    /**
+     * Dans les préférences Didomi, ce bouton refuse-t-il toute la fenêtre d'un coup ? Un « Refuser » seul aussi, sauf celui
+     * d'une question (« Vous autorisez › Refuser ») : ceux des lignes « Refuser | Accepter » sont traités un par un.
+     */
+    private fun refusesWholeWindow(b: ButtonCandidate): Boolean = isGlobalRefusal(b) || !b.isMaster
+
+    /** « Refuser tout » d'une appli Didomi, reconnu à son identifiant, quel que soit son libellé (« Refuser », « Decline »…). */
+    private fun didomiRefuseAllButton(s: Session, a: ScreenAnalysis, b: ButtonCandidate): Boolean =
+        (b.kind == ButtonKind.REFUSE || b.kind == ButtonKind.GLOBAL_REJECT) &&
+            generateSequence(b.labelNode) { it.parent }.take(4)
+                .any { it.viewId?.lowercase()?.substringAfterLast('/') in DIDOMI_REFUSE_ALL_IDS } &&
+            didomiItemsOnly(s, a)
 
     private fun backToFirstScreen(s: Session, a: ScreenAnalysis): Step? {
         if (!completeRefusal || !s.deferredRefusalSeen || !s.optionsOpened || s.leftPreferences) return null
         // Didomi (demande du 10/12) : pas de retour vers le « Refuser » du premier écran.
-        if (s.platform == PLATFORM_DIDOMI || a.platform == PLATFORM_DIDOMI) return null
+        if (onDidomi(s, a)) return null
         if (s.visitedTabs.isNotEmpty()) return null
         val back = pick(s, a, ButtonKind.BACK) ?: return null
         revealBeforeClick(s, a, back)?.let { return it }
@@ -2011,7 +2036,7 @@ class RefusalEngine(
             b.blocked?.let { s.blockedLabels.add(it.reason) }
             b.target != null && b.key !in s.doneKeys &&
                 (s.noEffect[b.key] ?: 0) < MAX_NO_EFFECT &&
-                NavigationFilter.blockReason(b, settingsOpened) == null && extra(b)
+                NavigationFilter.blockReason(b, settingsOpened) == null && extra(b) && !didomiRefuseAllButton(s, a, b)
         }
         // Ne jamais retomber sur un bouton invisible ou désactivé.
         return usable.firstOrNull { it.labelNode.isVisibleToUser && it.labelNode.isEnabled }
@@ -2564,6 +2589,8 @@ class RefusalEngine(
         var directNote: String? = null
         /** Temps déjà passé à attendre que la page publie l'état de ses interrupteurs (voir [STATE_WAIT_MAX_MS]). */
         var stateWaitMs = 0L
+        /** Didomi reconnu au moins une fois pendant la session (voir [didomiItemsOnly]). */
+        var didomiSeen = false
         var controlsRecognized = 0
         var captureTruncated = false
         var actionAttempts = 0
@@ -2685,8 +2712,12 @@ class RefusalEngine(
          */
         const val STATE_WAIT_MAX_MS = 5_000L
         const val STATE_WAIT_STEP_MS = 300L
+        /** Préférences Didomi sans aucun choix affiché : attente au plus avant de conclure. */
+        const val EMPTY_LIST_WAIT_MAX_MS = 1_500L
         const val RADIO_SETTLE_WAITS = 4
         const val PLATFORM_DIDOMI = "Didomi"
+        /** Identifiants du « Refuser tout » des préférences Didomi : dans une appli, et sur le web. */
+        val DIDOMI_REFUSE_ALL_IDS = setOf("button_purposes_footer_disagree", "btn-toggle-disagree")
         const val RADIO_SETTLE_STEP_MS = 400L
         /** Relectures identiques exigées d'une catégorie sans interrupteur, et attentes au plus par onglet. */
         const val CATEGORY_STILL_READS = 2

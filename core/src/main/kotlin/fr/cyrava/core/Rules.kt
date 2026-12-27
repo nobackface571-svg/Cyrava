@@ -106,9 +106,16 @@ data class Rules(
     fun isIndeterminateDescription(description: CharSequence?): Boolean =
         isIndeterminateDescription(TextNormalizer.canonical(description))
 
+    // « Non spécifié » (Didomi dans une appli, 26/12) : ni activé ni désactivé. Testé AVANT les états « décoché » :
+    // le mot « non » (ou « not ») seul y figure, et « Non spécifié » serait lu comme « désactivé ».
     private fun isIndeterminateDescription(canon: String): Boolean =
-        listOf("partially checked", "partially selected", "mixed", "partiellement coche")
-            .any { canon == it || TextNormalizer.containsPhrase(canon, it) }
+        listOf(
+            "partially checked", "partially selected", "mixed", "partiellement coche",
+            "non specifie", "non specifiee", "non defini", "non definie", "unspecified", "not specified", "undefined",
+            "neutre", "neutral", "neutro",
+            "no especificado", "sin especificar", "nicht angegeben", "nicht festgelegt", "keine angabe",
+            "non specificato", "nao especificado", "niet opgegeven", "niet gespecificeerd",
+        ).any { canon == it || TextNormalizer.containsPhrase(canon, it) }
 
     /** Toutes les formules de refus explicites : seules exceptions au garde-fou. */
     val refusalFormulas: Set<String> by lazy { (refuse + globalReject).toSet() }

@@ -213,6 +213,8 @@ class ScreenAnalysis(
      * geste ne doit en sortir. Un balayage reste dans ses bornes, jamais sur toute la fenêtre Android.
      */
     val dialogBounds: Bounds? = null,
+    /** Préférences Didomi affichées par l'appli elle-même (voir [DIDOMI_NATIVE_IDS]). */
+    val didomiNative: Boolean = false,
 ) {
     /**
      * Identifiant technique d'une plateforme précise (« didomi », « onetrust »…), pas un marqueur générique
@@ -281,6 +283,19 @@ private val GENERIC_ID_MARKERS = setOf("cookie", "consent", "gdpr", "tcf")
 
 /** Identifiants documentés des préférences Didomi (voir staleDidomiNotice). */
 private val DIDOMI_PREFERENCES_IDS = setOf("btn-toggle-save", "btn-toggle-disagree", "btn-toggle-agree", "didomi-popup-preferences-title")
+
+/**
+ * Identifiants des préférences Didomi affichées par une appli Android (26/12) : ils ne contiennent pas « didomi ».
+ * Relevés sur une seule appli, non documentés par Didomi : il en faut au moins deux ([DIDOMI_NATIVE_MIN_IDS]).
+ */
+private val DIDOMI_NATIVE_IDS = setOf(
+    "list_purposes", "switch_holder_purpose_item", "button_purposes_footer_save",
+    "button_purposes_footer_disagree", "button_purposes_footer_agree",
+)
+private const val DIDOMI_NATIVE_MIN_IDS = 2
+
+/** Nom de la plateforme Didomi dans rules.json. */
+private const val DIDOMI_NAME = "Didomi"
 
 /** Mots d'un identifiant de titre (« cmpboxheadline1 », « modal-title »…) : jamais d'appui aux coordonnées. */
 private val HEADING_ID_WORDS = listOf("headline", "heading", "title")
@@ -1432,7 +1447,11 @@ class ScreenAnalyzer(private val rules: Rules, private val guard: SafetyGuard = 
 
         // --- Plateforme et empreinte structurelle -------------------------------------------
         val viewIds = nodes.mapNotNull { it.viewId?.lowercase() }
-        val platform = rules.platforms.firstOrNull { p ->
+        // Identifiant Android complet (« appli:id/nom ») exigé. Une fenêtre prise à tort pour Didomi ne risque rien : la
+        // règle y est plus stricte (jamais « Refuser tout »).
+        val didomiNative = viewIds.filter { it.contains(":id/") }.map { it.substringAfterLast('/') }
+            .filter { it in DIDOMI_NATIVE_IDS }.toSet().size >= DIDOMI_NATIVE_MIN_IDS
+        val platform = if (didomiNative) DIDOMI_NAME else rules.platforms.firstOrNull { p ->
             p.markers.any { m -> viewIds.any { it.contains(m) } } ||
                 p.phrases.any { TextNormalizer.containsPhrase(allText, it) }
         }?.name ?: if (hints.any { it in GENERIC_TCF_HINTS }) PLATFORM_GENERIC_TCF else PLATFORM_UNKNOWN
@@ -1472,6 +1491,7 @@ class ScreenAnalyzer(private val rules: Rules, private val guard: SafetyGuard = 
             lightFingerprint = light,
             minHints = if (continuing && hints.any { it.startsWith("id:") }) 1 else rules.minHints,
             platform = platform,
+            didomiNative = didomiNative,
             structureSignature = structure,
             unknownToggleSignatures = unknownSignatures,
             offscreenRefusal = offscreenRefusal,
