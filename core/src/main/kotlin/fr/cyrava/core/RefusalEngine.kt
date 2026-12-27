@@ -788,6 +788,8 @@ class RefusalEngine(
         // l'amènera à l'écran : il pourra être cliqué par son nœud (voir pickStuck).
         noteFooterPositions(s, a)
 
+        if (a.didomiNative) s.didomiNative = true
+
         // Suivi des interrupteurs décochés.
         s.seenToggles.addAll(a.toggleStates.keys)
         // Radios de refus vus affichés et sélectionnés (voir radioRefusalsShown).
@@ -1085,6 +1087,8 @@ class RefusalEngine(
             if (s.method == null && !s.optionsOpened && b !== confirmRefusal && !closingOnly) {
                 s.directNote = when {
                     !completeRefusal -> DIRECT_SETTING_OFF
+                    // Des réglages existent, mais neutres : « aucun réglage trouvé » serait faux. Motif général.
+                    s.didomiNative && s.unknownToggleSignatures.isNotEmpty() -> null
                     !workLeft -> DIRECT_NOTHING_TO_UNTICK
                     a.platform == PLATFORM_UNKNOWN && !BrowserPolicy.isBrowser(s.packageName) && appPrefsUnusable(s.packageName) -> DIRECT_APP_UNUSABLE
                     !preferencesInPlace -> DIRECT_BROWSER_UNKNOWN
@@ -1816,12 +1820,22 @@ class RefusalEngine(
     /** Préférences Didomi avec le refus complet : choix un par un et « Enregistrer », jamais le « Refuser tout » du site. */
     private fun didomiItemsOnly(s: Session, a: ScreenAnalysis): Boolean =
         completeRefusal && (a.platform == PLATFORM_DIDOMI || s.platform == PLATFORM_DIDOMI) &&
-            (s.optionsOpened || s.visitedTabs.isNotEmpty() || s.inSettings(a))
+            (s.optionsOpened || s.visitedTabs.isNotEmpty() || s.inSettings(a)) && !didomiNativeUnreadable(s, a)
+
+    /**
+     * Seule exception à la règle du 10/12, acceptée par le propriétaire le 27/12 : préférences Didomi d'une APPLI
+     * (jamais une page web) dont au moins un interrupteur n'a pas d'état lisible (« Non spécifié »), ou sans aucun
+     * interrupteur reconnu. « Enregistrer » y reste grisé et CYRAVA ne touche pas un interrupteur d'état inconnu :
+     * le « Refuser tout » est alors permis en dernier recours, jamais annoncé « vérifié ».
+     */
+    private fun didomiNativeUnreadable(s: Session, a: ScreenAnalysis): Boolean =
+        (s.didomiNative || a.didomiNative) &&
+            (s.unknownToggleSignatures.isNotEmpty() || a.unknownStateToggles > 0 || s.seenToggles.isEmpty())
 
     private fun backToFirstScreen(s: Session, a: ScreenAnalysis): Step? {
         if (!completeRefusal || !s.deferredRefusalSeen || !s.optionsOpened || s.leftPreferences) return null
         // Didomi (demande du 10/12) : pas de retour vers le « Refuser » du premier écran.
-        if (s.platform == PLATFORM_DIDOMI || a.platform == PLATFORM_DIDOMI) return null
+        if ((s.platform == PLATFORM_DIDOMI || a.platform == PLATFORM_DIDOMI) && !didomiNativeUnreadable(s, a)) return null
         if (s.visitedTabs.isNotEmpty()) return null
         val back = pick(s, a, ButtonKind.BACK) ?: return null
         revealBeforeClick(s, a, back)?.let { return it }
@@ -2141,8 +2155,13 @@ class RefusalEngine(
         // activé ou une capture incomplète rendent aussi le refus incomplet ; avant, le résultat
         // s'affichait « refusé avec le bouton du site », voire « vérifié ».
         val validatedWithDoubt = !s.closedByRefusal && (s.anyActiveLeft() || s.captureTruncated)
+        // Didomi dans une appli (26/12) : « Refuser tout » du site cliqué, aucun interrupteur touché par CYRAVA. Des états
+        // neutres ne rendent pas ce refus « partiel » : il est « non vérifiable » (UNVERIFIED), jamais « vérifié ».
+        val settledByDidomiRefusal = s.didomiNative && s.closedByRefusal && s.toggleAttempts.isEmpty() &&
+            TextNormalizer.wordCount(TextNormalizer.canonical(s.clickedRefusal)) >= 2
+        val unknownLeft = s.unknownToggleSignatures.isNotEmpty() && !settledByDidomiRefusal
         val incomplete = incompleteCapture || s.stillChecked.isNotEmpty() || s.blockedToggles.isNotEmpty() ||
-            s.budgetNote != null || s.unknownToggleSignatures.isNotEmpty() || togglesUnconfirmed.isNotEmpty() || s.radioUnverified.isNotEmpty() || s.radioAcceptSelected.isNotEmpty() || s.radioUnknown.isNotEmpty() ||
+            s.budgetNote != null || unknownLeft || togglesUnconfirmed.isNotEmpty() || s.radioUnverified.isNotEmpty() || s.radioAcceptSelected.isNotEmpty() || s.radioUnknown.isNotEmpty() ||
             s.explorationNote != null || s.skippedNote != null || s.skippedCategories.isNotEmpty() ||
             s.navigationBlocked || validatedWithDoubt
         // Relecture indépendante des preuves accumulées : un état inconnu, une catégorie non
@@ -2289,6 +2308,8 @@ class RefusalEngine(
         var actions = 0
         var method: RefusalMethod? = null
         var optionsOpened = false
+        /** Préférences Didomi d'une appli vues pendant la session (voir [didomiNativeUnreadable]). */
+        var didomiNative = false
         /** Bouton qui a ouvert les options (voir [optionsReallyOpened]). */
         var optionsKey: String? = null
         var closingClicks = 0

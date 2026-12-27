@@ -8,8 +8,8 @@ enum class ControlIssueKind(val explication: String) {
     /** Relu encore ACTIVÉ après le clic : l'appli a ignoré ou annulé le clic. */
     STILL_ON("relu encore activé après le clic"),
 
-    /** L'appli ne publie jamais l'état de cet interrupteur : impossible de savoir s'il est activé. */
-    UNKNOWN_STATE("état jamais publié par l'appli : interrupteur jamais touché"),
+    /** État absent, ou publié sans dire s'il est activé (« Non spécifié », Didomi dans une appli, 26/12). */
+    UNKNOWN_STATE("état non communiqué ou neutre (par exemple « Non spécifié ») : interrupteur jamais touché"),
 
     /** Le garde-fou a empêché le clic (cible ambiguë, risque d'activer autre chose…). */
     BLOCKED("clic empêché par le garde-fou"),
