@@ -72,6 +72,17 @@ class RelectureCodeRabbitPr40Test {
         }
     }
 
+    @Test fun `limite, limitent, limitiez, limitions - Non garderait le suivi, aucun choix`() {
+        for (q in listOf(
+            "Acceptez-vous que le site limite le suivi publicitaire ?", "Acceptez-vous que nos partenaires limitent le suivi ?",
+            "Accepteriez-vous que vous limitiez le suivi ?", "Accepteriez-vous que nous limitions le suivi ?",
+        )) {
+            val a = analyzer.analyze(screen(q, radio("Non"), radio("Oui", checked = true)))
+            assertTrue("« $q » : ${a.buttons.map(::canon)}",
+                a.buttons(ButtonKind.RADIO_REFUSE).isEmpty() && a.buttons(ButtonKind.REFUSE).none { canon(it) == "non" })
+        }
+    }
+
     // --- « Non » / « Oui » posés dans un enfant du radio --------------------------------------------------------
 
     @Test fun `etiquette Non dans un enfant du radio - toujours reconnue`() {

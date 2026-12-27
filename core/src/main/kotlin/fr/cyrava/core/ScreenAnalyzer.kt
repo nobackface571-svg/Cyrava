@@ -1831,8 +1831,11 @@ class ScreenAnalyzer(private val rules: Rules, private val guard: SafetyGuard = 
             "limiter", "limitez", "limitons", "limitar", "limiting", "limitation", "limitacion", "einschrank", "beschrank",
         )
 
-        /** Mots entiers (et non débuts de mots) d'une question sur un refus : « Do you agree to limit tracking? ». */
-        val YES_NO_NEGATIVE_EXACT_WORDS = setOf("limit", "limits")
+        /**
+         * Mots entiers (et non débuts de mots) d'une question sur un refus : « Do you agree to limit tracking? »,
+         * « Acceptez-vous que le site limite le suivi ? ». Jamais « limitée » : simple adjectif.
+         */
+        val YES_NO_NEGATIVE_EXACT_WORDS = setOf("limit", "limits", "limite", "limitent", "limitiez", "limitions")
 
         /** Liens d'une ligne de choix, jamais lus comme la question (forme canonique). */
         val YES_NO_LINK_TEXTS = setOf(
