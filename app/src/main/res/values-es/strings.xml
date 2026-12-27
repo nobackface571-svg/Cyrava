@@ -524,6 +524,7 @@
     <string name="reason_observation">modo observación: ninguna acción</string>
     <string name="reason_prudent">reconocimiento %1$s: ninguna acción en modo Prudente</string>
     <string name="reason_long_list_hold">lista demasiado larga: se ve una opción todavía aceptada; guardado dejado en tus manos</string>
+    <string name="reason_long_list_doubt">lista demasiado larga: una opción fuera de la pantalla o de estado desconocido no se ha visto rechazada; guardado dejado en tus manos</string>
     <string name="reason_budget_time">límite de tiempo de %1$s s casi alcanzado antes de guardar</string>
     <string name="reason_timeout">límite de tiempo de %1$s s superado</string>
     <string name="reason_stall">nada se había movido en pantalla durante %1$s s</string>

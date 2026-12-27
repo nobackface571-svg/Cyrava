@@ -530,6 +530,7 @@
     <string name="reason_observation">mode observation : aucune action</string>
     <string name="reason_prudent">reconnaissance %1$s : aucune action en mode prudent</string>
     <string name="reason_long_list_hold">liste trop longue : un choix encore accepté est visible ; validation laissée à l\'utilisateur</string>
+    <string name="reason_long_list_doubt">liste trop longue : un choix hors de l\'écran ou d\'état inconnu n\'est pas vu refusé ; validation laissée à l\'utilisateur</string>
     <string name="reason_budget_time">délai de %1$s s presque écoulé avant la validation</string>
     <string name="reason_timeout">délai de %1$s s dépassé</string>
     <string name="reason_stall">plus rien ne bougeait à l\'écran depuis %1$s s</string>

@@ -31,6 +31,7 @@ object ReasonCatalog {
         Rule("observation", "mode observation : aucune action"),
         Rule("prudent", """reconnaissance (\S+) : aucune action en mode prudent"""),
         Rule("long_list_hold", "liste trop longue : un choix encore accepté est visible ; validation laissée à l'utilisateur"),
+        Rule("long_list_doubt", "liste trop longue : un choix hors de l'écran ou d'état inconnu n'est pas vu refusé ; validation laissée à l'utilisateur"),
         Rule("budget_time", "délai de $N s presque écoulé avant la validation"),
         Rule("timeout", "délai de $N s dépassé"),
         Rule("stall", "plus rien ne bougeait à l'écran depuis $N s"),
