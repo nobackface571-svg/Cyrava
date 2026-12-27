@@ -524,6 +524,7 @@
     <string name="reason_observation">Beobachtungsmodus: keine Aktion</string>
     <string name="reason_prudent">Erkennung %1$s: keine Aktion im Modus Vorsichtig</string>
     <string name="reason_long_list_hold">Liste zu lang: Eine noch akzeptierte Auswahl ist sichtbar; Speichern dir überlassen</string>
+    <string name="reason_long_list_doubt">Liste zu lang: Eine Auswahl außerhalb des Bildschirms oder mit unbekanntem Zustand wurde nicht als abgelehnt gesehen; Speichern dir überlassen</string>
     <string name="reason_budget_time">Zeitlimit von %1$s s vor dem Speichern fast erreicht</string>
     <string name="reason_timeout">Zeitlimit von %1$s s überschritten</string>
     <string name="reason_stall">auf dem Bildschirm hatte sich %1$s s lang nichts bewegt</string>
